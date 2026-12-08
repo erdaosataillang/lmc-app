@@ -714,3 +714,5 @@ exports.syncLineRichMenus = richMenuFunctions.syncLineRichMenus;
 exports.syncLineRichMenuForUser = richMenuFunctions.syncLineRichMenuForUser;
 exports.syncLineRichMenusForBooking = richMenuFunctions.syncLineRichMenusForBooking;
 exports.syncLineRichMenusForBand = richMenuFunctions.syncLineRichMenusForBand;
+
+exports.accountApi = require("./account-api").accountApi;
