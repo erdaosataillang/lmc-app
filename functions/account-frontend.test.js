@@ -19,3 +19,6 @@ test('denied access and invalid app parameters never navigate or silently fall b
 test('direct account visit still displays the verified profile without app authorization',async()=>{
  const calls=[];const s=await boot(async path=>{calls.push(path);return {uid:'test',name:'利用者'};},'');assert.deepEqual(calls,['session']);assert.equal(s.elements.get('#title').textContent,'利用者');assert.equal(s.replaced.length,0);
 });
+test('database verification always presents a passkey prompt instead of reusing the session',async()=>{
+ const calls=[];const s=await boot(async path=>{calls.push(path);return {name:'データベースの本人確認'};},'?client_id=file-database&redirect_uri=https%3A%2F%2Ffile.urakatabu.com%2F%3Fdatabase_auth%3D1');assert.equal(calls.length,1);assert(calls[0].startsWith('authorize?'));assert.equal(s.replaced.length,0);assert.equal(s.elements.get('#line').hidden,true);assert.equal(s.elements.get('#passkey').hidden,false);assert.equal(s.elements.get('#passkey').textContent,'パスキーで本人確認');
+});

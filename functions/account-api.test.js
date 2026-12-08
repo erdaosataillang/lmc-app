@@ -93,3 +93,13 @@ test("共通入口は登録済みの戻り先だけを許可し、既存アプ�
   assert.equal(denied.statusCode, 403);
   assert.equal(writes.length, 1);
 });
+
+test('データ閲覧用コードはadminの直近パスキー認証だけに発行する',async()=>{
+ const now=Date.now(),writes=[];let method='line',createdAt=now,role='admin';
+ const db={collection:collection=>({doc:()=>({get:async()=>collection==='accountSessions'?{data:()=>({uid:'admin',method,createdAt:{toMillis:()=>createdAt},expiresAt:{toMillis:()=>now+1000000}})}:{exists:true,data:()=>({name:'管理者',role})},create:async data=>writes.push({collection,data})})})};
+ const handler=makeAccountApi({db,auth:{getUser:async()=>({disabled:false,tokensValidAfterTime:new Date(now-1000000).toISOString()})}}),query={client_id:'file-database',redirect_uri:'https://file.urakatabu.com/?database_auth=1',response_type:'code',state:'s'.repeat(43),code_challenge:'c'.repeat(43),code_challenge_method:'S256'},headers={origin,cookie:'__session='+'x'.repeat(43)};
+ let res=response();await handler(request('/api/v1/authorize','POST',headers,query),res);assert.equal(res.statusCode,401);assert.equal(writes.length,0);
+ method='passkey';createdAt=now-180000;res=response();await handler(request('/api/v1/authorize','POST',headers,query),res);assert.equal(res.statusCode,401);
+ createdAt=now;role='urakata_all';res=response();await handler(request('/api/v1/authorize','POST',headers,query),res);assert.equal(res.statusCode,403);assert.equal(writes.length,0);
+ role='admin';res=response();await handler(request('/api/v1/authorize','POST',headers,query),res);assert.equal(res.statusCode,200);assert.equal(writes[0].collection,'fileDatabaseAuthorizationCodes');assert.equal(writes[0].data.authMethod,'passkey');assert.equal(writes[0].data.authTime.toMillis(),now);
+});

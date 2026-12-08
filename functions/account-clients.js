@@ -9,6 +9,7 @@ const client = (label, redirect, collection, permission) => ({
 });
 
 const clients = new Map(Object.entries({
+  "file-database": client("データベースの本人確認", ["https://file.urakatabu.com/?database_auth=1", "https://urakata-files.web.app/?database_auth=1", "https://urakata-files.firebaseapp.com/?database_auth=1"], "fileDatabaseAuthorizationCodes", "fileAccess"),
   "file-service": client("ファイル", ["https://file.urakatabu.com/", "https://urakata-files.web.app/", "https://urakata-files.firebaseapp.com/"], "fileAuthorizationCodes", "fileAccess"),
   receipt: client("領収書", app + "/recipt/", "receiptAuthorizationCodes", "receiptAccess"),
   invoice: client("請求書", app + "/invoice/", "receiptAuthorizationCodes", "receiptAccess"),
@@ -34,9 +35,10 @@ function authorizationRequest(query) {
 
 function allowsClient(request, uid, data) {
   if (!data || data.disabled === true || data.active === false || typeof data.name !== "string" || !data.name.trim()) return false;
-  if (request.id === "file-service") {
+  if (["file-service", "file-database"].includes(request.id)) {
     const roleValues=value=>typeof value==="string"?value.split(/[\s,]+/).map(v=>v.toLowerCase()):Array.isArray(value)?value.flatMap(roleValues):value&&typeof value==="object"?Object.keys(value).filter(k=>value[k]===true||value[k]==="true").map(v=>v.toLowerCase()):[];
     const roles=[...roleValues(data.role),...roleValues(data.roll)];
+    if(request.id==="file-database"&&!roles.includes("admin"))return false;
     return data.fileAccess!==false&&(data.fileAccess===true||roles.some(r=>["admin","urakata_all","urakata_normal"].includes(r)));
   }
   if (request.id === "backstage-chat") return chatProfile(uid, data)?.chatAccess === true;

@@ -12,6 +12,7 @@ let helper;
 let application;
 const query = new URLSearchParams(location.search);
 const linking = query.size > 0;
+const verifyingDatabase = query.get("client_id") === "file-database";
 
 
 function show(profile) {
@@ -19,9 +20,10 @@ function show(profile) {
   title.textContent = profile?.name || (profile ? "アカウント" : "ログイン");
   intro.textContent = profile ? "裏方アカウントにログインしています。" : "パスキーでログインできます。";
   passkey.hidden = Boolean(profile) || !window.PublicKeyCredential;
-  line.hidden = Boolean(profile);
+  line.hidden = Boolean(profile) || verifyingDatabase;
   authorize.hidden = !profile || !application;
   if (application) intro.textContent = application.name + "に裏方アカウントでログインします。";
+  if(verifyingDatabase){title.textContent="本人確認";intro.textContent="端末の指紋・顔認証などで、データベースを閲覧する本人確認を行います。";passkey.textContent="パスキーで本人確認";}
   register.hidden = !profile || linking || !window.PublicKeyCredential;
   logout.hidden = !profile;
   status.textContent = "";
@@ -97,7 +99,7 @@ if (location.origin !== "https://account.urakatabu.com") {
  } else {
   async function initialize() {
     if (linking) {
-      try { await continueToApp(); return; }
+      try { if(!verifyingDatabase){await continueToApp(); return;} }
       catch (error) { if (error.status !== 401) throw error; }
       application = await accountRequest("authorize?" + query);
       show(null);

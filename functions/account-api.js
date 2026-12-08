@@ -130,12 +130,15 @@ function makeAccountApi({db, auth, key = () => ticketSecret.value(), lineFetch =
     async "POST /api/v1/authorize"(req) {
       const link = authorizationRequest(req.body);
       requireValue(link, 400, "invalid_authorization_request");
-      const {uid} = await session(req);
+      const verifiedSession = await session(req);
+      const {uid} = verifiedSession;
       const row = await db.collection("users").doc(uid).get();
       requireValue(row.exists && allowsClient(link, uid, row.data()), 403, "application_access_denied");
+      if(link.id === "file-database") requireValue(verifiedSession.method === "passkey" && verifiedSession.createdAt.toMillis() > Date.now()-120000, 401, "passkey_verification_required");
       const code = random();
       await db.collection(link.entry.collection).doc(digest(code)).create({
         uid, clientId: link.id, redirectUri: link.redirect, expiresAt: expiry(60_000),
+        ...(link.id === "file-database" ? {authMethod:"passkey",authTime:verifiedSession.createdAt} : {}),
         [link.entry.collection === "receiptAuthorizationCodes" ? "challenge" : "codeChallenge"]: link.challenge,
       });
       const destination = new URL(link.redirect);
