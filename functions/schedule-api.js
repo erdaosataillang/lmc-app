@@ -7,6 +7,7 @@ const {safeEqual,sha256Base64Url,validPkceChallenge,validPkceVerifier}=require("
 const {validateSlots,validateText,profileForSchedule,validateDateRange,validateAvailability}=require("./schedule-validation");
 const {discordErrorWebhookUrl,notifyDiscordAlert}=require("./discord-alerts");
 const REDIRECT="https://erdaosataillang.github.io/lmc-schedule/";
+const redirects=new Set([REDIRECT,"https://app.urakatabu.com/schedule/","https://urakata-lmc-schedule.web.app/"]);
 const LMC="https://app.urakatabu.com";
 const lmcOrigins=new Set([LMC,"https://lmc-mobile.sorairosystem.com"]);
 const allowed=new Set([...lmcOrigins,"https://erdaosataillang.github.io","http://localhost:5173","http://127.0.0.1:5173"]);
@@ -21,11 +22,11 @@ exports.lmcScheduleApi=onRequest({region:"asia-northeast1",memory:"256MiB",timeo
  const db=getFirestore();const body=request.body||{};
  try{
  if(request.path==="/auth/code"&&request.method==="POST"){
- if(!lmcOrigins.has(origin)||body.clientId!=="lmc-schedule"||body.redirectUri!==REDIRECT||body.codeChallengeMethod!=="S256"||!validPkceChallenge(body.codeChallenge))deny(400,"ログイン要求が正しくありません。");
- const user=await identity(request);const code=randomBytes(32).toString("base64url");await db.doc(`scheduleAuthorizationCodes/${sha256Base64Url(code)}`).create({uid:user.id,codeChallenge:body.codeChallenge,redirectUri:REDIRECT,expiresAt:Timestamp.fromMillis(Date.now()+60000)});response.json({code});return;
+ if(!lmcOrigins.has(origin)||body.clientId!=="lmc-schedule"||!redirects.has(body.redirectUri)||body.codeChallengeMethod!=="S256"||!validPkceChallenge(body.codeChallenge))deny(400,"ログイン要求が正しくありません。");
+ const user=await identity(request);const code=randomBytes(32).toString("base64url");await db.doc(`scheduleAuthorizationCodes/${sha256Base64Url(code)}`).create({uid:user.id,codeChallenge:body.codeChallenge,redirectUri:body.redirectUri,expiresAt:Timestamp.fromMillis(Date.now()+60000)});response.json({code});return;
  }
  if(request.path==="/auth/exchange"&&request.method==="POST"){
- if(typeof body.code!=="string"||body.code.length>128||body.redirectUri!==REDIRECT||!validPkceVerifier(body.codeVerifier))deny(400,"ログイン情報が正しくありません。");const ref=db.doc(`scheduleAuthorizationCodes/${sha256Base64Url(body.code)}`);const uid=await db.runTransaction(async t=>{const snap=await t.get(ref);if(!snap.exists||snap.get("redirectUri")!==REDIRECT||!snap.get("expiresAt")||snap.get("expiresAt").toMillis()<Date.now()||!safeEqual(sha256Base64Url(body.codeVerifier),snap.get("codeChallenge")))deny(401,"ログインの有効期限が切れました。もう一度ログインしてください。");t.delete(ref);return snap.get("uid");});const profile=await db.doc(`users/${uid}`).get();if(!profile.exists||!profileForSchedule(uid,profile.data()))deny(403,"利用可能な裏方アカウントがありません。");response.json({customToken:await getAuth().createCustomToken(uid,{line:true,registered:true})});return;
+ if(typeof body.code!=="string"||body.code.length>128||!redirects.has(body.redirectUri)||!validPkceVerifier(body.codeVerifier))deny(400,"ログイン情報が正しくありません。");const ref=db.doc(`scheduleAuthorizationCodes/${sha256Base64Url(body.code)}`);const uid=await db.runTransaction(async t=>{const snap=await t.get(ref);if(!snap.exists||snap.get("redirectUri")!==body.redirectUri||!snap.get("expiresAt")||snap.get("expiresAt").toMillis()<Date.now()||!safeEqual(sha256Base64Url(body.codeVerifier),snap.get("codeChallenge")))deny(401,"ログインの有効期限が切れました。もう一度ログインしてください。");t.delete(ref);return snap.get("uid");});const profile=await db.doc(`users/${uid}`).get();if(!profile.exists||!profileForSchedule(uid,profile.data()))deny(403,"利用可能な裏方アカウントがありません。");response.json({customToken:await getAuth().createCustomToken(uid,{line:true,registered:true})});return;
  }
  const user=await identity(request);
  if(request.path==="/bootstrap"&&request.method==="GET"){

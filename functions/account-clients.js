@@ -21,7 +21,7 @@ const clients = new Map(Object.entries({
     "https://lmc-festival-radios.brisk-puppy-2157.chatgpt.site/",
   ], "radioAuthorizationCodes", "radioAccess"),
   "backstage-chat": client("バックステージチャット", CHAT_REDIRECT_URI, "chatAuthorizationCodes"),
-  "lmc-schedule": client("日程調整", ["https://erdaosataillang.github.io/lmc-schedule/", "https://urakata-lmc-schedule.web.app/"], "scheduleAuthorizationCodes"),
+  "lmc-schedule": client("日程調整", [app + "/schedule/", "https://erdaosataillang.github.io/lmc-schedule/", "https://urakata-lmc-schedule.web.app/"], "scheduleAuthorizationCodes"),
 }));
 
 function authorizationRequest(query) {
