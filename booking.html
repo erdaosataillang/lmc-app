@@ -1156,11 +1156,18 @@
             const mainSyncToken = showSyncIndicator();
             try{
                 try {
+                    const scheduleEmbed=new URLSearchParams(location.search).get('embed')==='schedule';
+                    if(scheduleEmbed){
+                        await auth.authStateReady();
+                        if(!auth.currentUser){showCustomAlert('裏方アカウントのログインを確認してから、予約タブを開き直してください。');return;}
+                        currentUser=auth.currentUser.uid;currentProfile={userId:currentUser};
+                    }else{
                     await withTimeout(liff.init({liffId:MY_LIFF_ID}), 8000, 'LIFF initialization');
                     if(!liff.isLoggedIn()){liff.login();return;} 
                     const profile=await withTimeout(liff.getProfile(), 8000, 'LIFF profile');
                     currentUser=profile.userId; currentProfile=profile;
                     await withTimeout(signInFirebaseWithLine(auth, signInWithCustomToken, currentUser), 12000, 'Firebase authentication');
+                    }
                     const userRef=doc(db,"users",currentUser);
                     const userSnap=await withTimeout(getDoc(userRef), 8000, 'User data');
                     if(!userSnap.exists()){ window.location.href=REGISTRATION_URL; return; }
@@ -1172,7 +1179,7 @@
                 } catch (e) {
                     console.error("Booking initialization failed:", e);
                     try {
-                        if (!liff.isLoggedIn()) liff.login();
+                        if (new URLSearchParams(location.search).get('embed')!=='schedule'&&!liff.isLoggedIn()) liff.login();
                     } catch (loginError) {
                         console.warn("LIFF login could not be started:", loginError);
                     }
