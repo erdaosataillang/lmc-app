@@ -2,9 +2,9 @@
 const {onRequest}=require("firebase-functions/v2/https");
 const {getAuth}=require("firebase-admin/auth");
 const {getFirestore,FieldValue,Timestamp}=require("firebase-admin/firestore");
-const {randomBytes}=require("node:crypto");
+const {randomBytes,createHash}=require("node:crypto");
 const {safeEqual,sha256Base64Url,validPkceChallenge,validPkceVerifier}=require("./chat-auth");
-const {validateSlots,validateText,profileForSchedule,validateDateRange,validateAvailability,validateDailyAnswer}=require("./schedule-validation");
+const {validateSlots,validateText,profileForSchedule,validateDateRange,validateAvailability,validateDailyAnswer,isLmcMember}=require("./schedule-validation");
 const {discordErrorWebhookUrl,notifyDiscordAlert}=require("./discord-alerts");
 const {handleRoomBooking,handleScheduleCalendar}=require("./room-bookings");
 const REDIRECT="https://erdaosataillang.github.io/lmc-schedule/";
@@ -32,7 +32,7 @@ exports.lmcScheduleApi=onRequest({region:"asia-northeast1",memory:"256MiB",timeo
  const user=await identity(request);
  if(await handleRoomBooking(request,response,db,user)||await handleScheduleCalendar(request,response,db,user))return;
  if(request.path==="/bootstrap"&&request.method==="GET"){
- const [projects,polls]=await Promise.all([db.collection("scheduleProjects").where("ownerId","==",user.id).limit(100).get(),db.collection("schedulePolls").where("ownerId","==",user.id).limit(100).get()]);response.json({profile:user,projects:projects.docs.map(d=>({id:d.id,name:d.get("name")})),polls:polls.docs.map(d=>publicPoll(d.id,d.data()))});return;
+ const [projects,polls]=await Promise.all([db.collection("scheduleProjects").where("ownerId","==",user.id).limit(100).get(),db.collection("schedulePolls").where("ownerId","==",user.id).limit(100).get()]);const projectItems=projects.docs.map(d=>({id:d.id,name:d.get("name")}));const member=await db.doc(`users/${user.id}`).get();if(isLmcMember(member.data())){let standard=projectItems.find(p=>p.name?.trim().toUpperCase()==="LMC");if(!standard){const defaultId=createHash("sha256").update("schedule-lmc:"+user.id).digest("hex").slice(0,20),ref=db.doc(`scheduleProjects/${defaultId}`);await db.runTransaction(async t=>{const snap=await t.get(ref);if(!snap.exists)t.set(ref,{name:"LMC",ownerId:user.id,createdAt:FieldValue.serverTimestamp(),defaultFor:"lmc"});});standard={id:defaultId,name:"LMC"};projectItems.push(standard);}projectItems.sort((a,b)=>Number(b.id===standard.id)-Number(a.id===standard.id));}response.json({profile:user,projects:projectItems,polls:polls.docs.map(d=>publicPoll(d.id,d.data()))});return;
  }
  if(request.path==="/projects"&&request.method==="POST"){
  const name=validateText(body.name,80);const ref=db.collection("scheduleProjects").doc();await ref.create({name,ownerId:user.id,createdAt:FieldValue.serverTimestamp()});response.status(201).json({project:{id:ref.id,name}});return;
