@@ -6,6 +6,7 @@ const {randomBytes}=require("node:crypto");
 const {safeEqual,sha256Base64Url,validPkceChallenge,validPkceVerifier}=require("./chat-auth");
 const {validateSlots,validateText,profileForSchedule,validateDateRange,validateAvailability,validateDailyAnswer}=require("./schedule-validation");
 const {discordErrorWebhookUrl,notifyDiscordAlert}=require("./discord-alerts");
+const {handleRoomBooking,handleScheduleCalendar}=require("./room-bookings");
 const REDIRECT="https://erdaosataillang.github.io/lmc-schedule/";
 const redirects=new Set([REDIRECT,"https://app.urakatabu.com/schedule/","https://urakata-lmc-schedule.web.app/"]);
 const LMC="https://app.urakatabu.com";
@@ -29,6 +30,7 @@ exports.lmcScheduleApi=onRequest({region:"asia-northeast1",memory:"256MiB",timeo
  if(typeof body.code!=="string"||body.code.length>128||!redirects.has(body.redirectUri)||!validPkceVerifier(body.codeVerifier))deny(400,"ログイン情報が正しくありません。");const ref=db.doc(`scheduleAuthorizationCodes/${sha256Base64Url(body.code)}`);const uid=await db.runTransaction(async t=>{const snap=await t.get(ref);if(!snap.exists||snap.get("redirectUri")!==body.redirectUri||!snap.get("expiresAt")||snap.get("expiresAt").toMillis()<Date.now()||!safeEqual(sha256Base64Url(body.codeVerifier),snap.get("codeChallenge")))deny(401,"ログインの有効期限が切れました。もう一度ログインしてください。");t.delete(ref);return snap.get("uid");});const profile=await db.doc(`users/${uid}`).get();if(!profile.exists||!profileForSchedule(uid,profile.data()))deny(403,"利用可能な裏方アカウントがありません。");response.json({customToken:await getAuth().createCustomToken(uid,{line:true,registered:true})});return;
  }
  const user=await identity(request);
+ if(await handleRoomBooking(request,response,db,user)||await handleScheduleCalendar(request,response,db,user))return;
  if(request.path==="/bootstrap"&&request.method==="GET"){
  const [projects,polls]=await Promise.all([db.collection("scheduleProjects").where("ownerId","==",user.id).limit(100).get(),db.collection("schedulePolls").where("ownerId","==",user.id).limit(100).get()]);response.json({profile:user,projects:projects.docs.map(d=>({id:d.id,name:d.get("name")})),polls:polls.docs.map(d=>publicPoll(d.id,d.data()))});return;
  }
