@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+    <script>if(new URLSearchParams(location.search).get('embed')==='schedule')document.documentElement.classList.add('schedule-embed');</script>
+    <style>.schedule-embed .bottom-nav,.schedule-embed .header-avatar,.schedule-embed .notification-btn{display:none!important}.schedule-embed .container{padding-bottom:0}.schedule-embed .header-title{display:none}.schedule-embed .app-header{padding-block:4px}</style>
     <script src="/js/app-routing.js?v=20261118-1"></script>
     <script defer src="/js/image-cache.js"></script>
     <script defer src="/js/analytics.js?v=20261118-2"></script>
@@ -2367,6 +2369,16 @@
         }
         
         function setupTimeSelects(ds,de){ const sSel=document.getElementById('selectStartTime'), eSel=document.getElementById('selectEndTime'), opts=[]; for(let h=9;h<=20;h++){ opts.push(`${h}:00`); if(h<20)opts.push(`${h}:30`); } sSel.innerHTML=""; eSel.innerHTML=""; opts.forEach(t=>{sSel.appendChild(new Option(t,t)); eSel.appendChild(new Option(t,t));}); if(ds)sSel.value=ds; if(de)eSel.value=de; }
+        window.addEventListener('message',event=>{
+            if(event.origin!==location.origin||event.source!==parent||new URLSearchParams(location.search).get('embed')!=='schedule'||event.data?.type!=='urakata:schedule-booking')return;
+            const {date,start,end,title,bandId}=event.data;
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!/^\d{2}:[03]0$/.test(start||'')||!/^\d{2}:[03]0$/.test(end||'')||start>='20:00'||start<'09:00'||end>'20:00'||start>=end)return;
+            if(!currentUser){showCustomAlert('ログイン状態の確認後、もう一度候補を選んでください。');return;}
+            displayDate=new Date(date+'T12:00:00');if(isPastDate(displayDate)||activeConcertIncludesDate(displayDate)&&!hasAdminAccess(currentUserData)){showCustomAlert('この日は部室を予約できません。');return;}
+            renderCalendar();selectionStartHour=parseInt(start);selectionEndHour=parseInt(end)-1;openBookingModalRange();
+            setupTimeSelects(start.replace(/^0/,''),end.replace(/^0/,''));
+            if(myBandsAll.some(b=>b.id===bandId&&!b.isArchived)){updateBandSelect(bandId);document.getElementById('bandSourceJoined').checked=true;}else{document.getElementById('bandSourceCustom').checked=true;document.getElementById('inputCustomBandName').value=typeof title==='string'?title.slice(0,80):'';}window.toggleBandSource();
+        });
         function updateBandSelect(bid=""){ const s=document.getElementById('selectBookingBand'); s.innerHTML=""; const active=myBandsAll.filter(b=>!b.isArchived); if(active.length===0)s.appendChild(new Option("参加中のバンドがありません","")); else active.forEach(b=>{const op=new Option(b.name,b.id); if(b.id===bid)op.selected=true; s.appendChild(op);}); return active.length>0; }
         
         window.handleNewBooking = (e) => { 

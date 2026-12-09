@@ -285,7 +285,7 @@
                 <span id="displayActiveEvent" style="display:none; font-size:10px; font-weight:bold; background:#fff3e0; color:#e65100; padding:2px 8px; border-radius:12px; margin-left:4px;"></span>
             </div>
             <div class="header-right" style="display:flex; align-items:center; gap:16px;">
-                <a href="https://liff.line.me/2008162165-Z3QrhDFr" aria-label="日程調整を開く" title="日程調整" style="display:flex;align-items:center;color:#5f6368;text-decoration:none;min-width:36px;min-height:36px;justify-content:center;"><span class="material-icons">event_available</span></a>
+                <a id="scheduleAppLink" href="/schedule/" aria-label="日程調整を開く" title="日程調整" style="display:flex;align-items:center;color:#5f6368;text-decoration:none;min-width:36px;min-height:36px;justify-content:center;"><span class="material-icons">event_available</span><span id="schedulePendingBadge" hidden style="background:#b3261e;color:white;border-radius:12px;padding:2px 5px;font-size:11px"></span></a>
                 <div class="notification-btn" onclick="openNotificationModal()">
                     <span class="material-icons" style="color:#5f6368;">notifications</span>
                     <span class="notification-badge" id="headerNotifBadge"></span>
@@ -715,6 +715,9 @@
         
 
         // グローバルステート
+        let schedulePending=[];let scheduleStatusLoadedAt=0;
+        async function refreshScheduleStatus(force=false){if(!auth.currentUser)return;if(!force&&Date.now()-scheduleStatusLoadedAt<60000)return;try{const token=await auth.currentUser.getIdToken();const r=await fetch('https://asia-northeast1-urakata-app.cloudfunctions.net/lmcScheduleApi/schedule-status',{headers:{Authorization:'Bearer '+token}});if(!r.ok)return;const b=await r.json();schedulePending=b.pending||[];scheduleStatusLoadedAt=Date.now();checkNotifications();const badge=document.getElementById('schedulePendingBadge');if(badge){badge.hidden=!b.pendingCount;badge.textContent=String(b.pendingCount);}const link=document.getElementById('scheduleAppLink');if(link)link.setAttribute('aria-label',b.pendingCount?`日程調整 未回答${b.pendingCount}件`:'日程調整を開く');}catch(e){console.warn('Schedule status unavailable');}}
+        window.addEventListener('focus',()=>refreshScheduleStatus());
         let currentUser=null, currentProfile=null, currentUserData=null, myBandsAll=[], currentBandTab=0, targetEvents=[], allUsersCache=[];
         let tempBandIconBlob=null, currentEditingBandId=null, currentEditingBandMembers=[];
         let cropper = null;
@@ -1040,6 +1043,7 @@
                 currentUser = profile.userId; currentProfile = profile;
 
                 await signInFirebaseWithLine(auth, signInWithCustomToken, currentUser);
+                refreshScheduleStatus(true);
                 
                 // 3. 最新データを取得
                 const userSnap = await getDoc(doc(db, "users", currentUser));
@@ -1820,7 +1824,7 @@
 
         // --- メール・通知ロジック ---
         function checkNotifications() { 
-            let hasNotification = false;
+            let hasNotification = schedulePending.length>0;
             if(currentUserData?.pendingInvites && currentUserData.pendingInvites.length > 0) {
                 hasNotification = true;
             }
@@ -1876,6 +1880,8 @@
                 html = "";
             }
             
+            await refreshScheduleStatus(true);
+            html+=schedulePending.map(p=>`<a class="notification-item" href="/schedule/?poll=${encodeURIComponent(p.id)}"><span class="material-icons">event_available</span><div class="notif-content"><strong>日程調整が未回答です</strong><div>${escapeHtml(p.title)}</div></div></a>`).join('');
             setUnifiedNotificationContent(html);
             checkNotifications(); 
         };
