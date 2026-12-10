@@ -737,8 +737,9 @@
         import {getDownloadURL, getStorage, ref as storageRef, uploadBytes} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
         import { signInFirebaseWithLine } from './js/line-firebase-auth.js';
         import {createBooking, loadPublicProfile, loadPublicProfiles, removeBooking, transferBooking, updateBooking} from './js/app-api.js?v=20261124-1';
-        import {openUnifiedProfileModal} from './js/profile-popover.js?v=20261022-3';
-        import {openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261022-1';
+        import {openUnifiedProfileModal, refreshOpenProfilePopover} from './js/profile-popover.js?v=20261210-1';
+        import {isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261210-1';
+        import {refreshAvatar, refreshBadge} from './js/visual-refresh.js?v=1';
         import {applyPartAvatarRing, setChristmasAvatarWreath} from './js/avatar-ring.js?v=20261119-3';
         
         const firebaseConfig = { apiKey: "AIzaSyAWtITnn5uMOPBgOY0Bd7Rt5IN1ry8XoJI", authDomain: "urakata-app.firebaseapp.com", projectId: "urakata-app", storageBucket: "urakata-app.firebasestorage.app", messagingSenderId: "407777765696", appId: "1:407777765696:web:045c2d94729022b4eab2a5", measurementId: "G-9ZRMD26XNJ" };
@@ -979,7 +980,14 @@
             }
             if(!r && isU) r=d.job?`ring-${d.job}`:"ring-rainbow";
             const el = document.getElementById('headerIconCal');
-            if(el){ el.innerHTML=`<img src="${d.icon||'https://ul.h3z.jp/Vnukmtvq.jpg'}">`; el.className="header-avatar "+r; applyPartAvatarRing(el,d); el.onclick=()=>openUnifiedProfileModal(d); }
+            if (el) {
+                refreshAvatar(el, d.icon);
+                for (const name of [...el.classList]) if (name.startsWith('ring-') && name !== r) el.classList.remove(name);
+                if (r && !/\s/.test(r)) el.classList.add(r);
+                applyPartAvatarRing(el, d);
+                el.onclick = () => openUnifiedProfileModal(d);
+                refreshOpenProfilePopover(d);
+            }
             
             // 管理者タブ表示制御
             const hasAdminRole = hasAdminAccess(d);
@@ -1199,6 +1207,7 @@
                 checkNotifications();
 
                 bookingReady = true;
+                if (isUnifiedNotificationOpen(bookingNotificationRequest)) window.openNotificationModal();
                 if (document.hidden || bookingPageHidden) stopBookingActivity();
                 else startBookingClock();
                 setupSwipes();
@@ -2742,6 +2751,9 @@
             switchCalendarView('day', true);
         };
 
+        let bookingNotificationRequest = null;
+        let bookingInviteHtml = '';
+
         function checkNotifications() { 
             let hasNotification = false;
             if(currentUserData?.pendingInvites && currentUserData.pendingInvites.length > 0) {
@@ -2756,22 +2768,19 @@
                 hasNotification = true;
             }
             
-            const badge = document.getElementById('headerNotifBadge');
-            if(badge) {
-                if (hasNotification) {
-                    badge.classList.add('show'); 
-                } else {
-                    badge.classList.remove('show'); 
-                }
+            refreshBadge(document.getElementById('headerNotifBadge'), hasNotification);
+            if (isUnifiedNotificationOpen(bookingNotificationRequest)) {
+                setUnifiedNotificationContent(lotteryNotificationHtml() + myBandBookingNotificationHtml() + bookingInviteHtml,
+                    bookingNotificationRequest);
             }
         }
 
         window.openNotificationModal = async () => {
-            openUnifiedNotificationModal();
-
-            let html = "";
-            html += lotteryNotificationHtml();
-            html += myBandBookingNotificationHtml();
+            const cachedHtml = lotteryNotificationHtml() + myBandBookingNotificationHtml();
+            const request = openUnifiedNotificationModal(null, {cachedHtml});
+            bookingNotificationRequest = request;
+            if (!bookingReady) return;
+            let inviteHtml = '';
 
             if (currentUserData?.pendingInvites && currentUserData.pendingInvites.length > 0) {
                 for (const bid of currentUserData.pendingInvites) {
@@ -2785,7 +2794,7 @@
                                 continue;
                             }
 
-                            html += `
+                            inviteHtml += `
                             <div class="notification-item" style="flex-direction:column; gap:12px; padding: 20px 16px; border-bottom: 1px solid #f0f0f0;">
                                 <div style="display:flex; align-items:center; gap:16px;">
                                     <div class="notif-icon-box" style="background:#e8f0fe; color:#0b57d0; width: 40px; height: 40px;">
@@ -2808,11 +2817,9 @@
                 }
             }
             
-            if(html === "") {
-                html = "";
-            }
-            
-            setUnifiedNotificationContent(html);
+            const html = lotteryNotificationHtml() + myBandBookingNotificationHtml() + inviteHtml;
+            if (!setUnifiedNotificationContent(html, request)) return;
+            bookingInviteHtml = inviteHtml;
             const relevantRunIds = getRelevantLotteryRuns().map(run => run.id);
             if (relevantRunIds.length > 0) {
                 const seenRunIds = getSeenLotteryRunIds();

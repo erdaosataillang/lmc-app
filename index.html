@@ -691,13 +691,14 @@
     </div>
 
     <script type="module">
-      import { app, db, auth, MY_LIFF_ID } from './js/common.js?v=20261022-6';
+      import { app, db, auth, MY_LIFF_ID } from './js/common.js?v=20261210-1';
         import { collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, onSnapshot, arrayUnion, arrayRemove, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import {getDownloadURL, getStorage, ref as storageRef, uploadBytes} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
         import { signInFirebaseWithLine } from './js/line-firebase-auth.js';
         import {acceptBandInvite, createBandInvite, leaveBandSecurely, loadPublicProfiles} from './js/app-api.js';
-        import {openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261022-1';
+        import {isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261210-1';
+        import {refreshBadge, refreshContent} from './js/visual-refresh.js?v=1';
         
         const MY_PAGE_URL = "/lmc/app/mypage.html";
         const REGISTRATION_URL = "/lmc/app/userregist.html?sec=LMC&jumpedurl=" + encodeURIComponent(location.origin + "/lmc/app/index.html");
@@ -715,8 +716,47 @@
         
 
         // グローバルステート
-        let schedulePending=[];let scheduleStatusLoadedAt=0;
-        async function refreshScheduleStatus(force=false){if(!auth.currentUser)return;if(!force&&Date.now()-scheduleStatusLoadedAt<60000)return;try{const token=await auth.currentUser.getIdToken();const r=await fetch('https://asia-northeast1-urakata-app.cloudfunctions.net/lmcScheduleApi/schedule-status',{headers:{Authorization:'Bearer '+token}});if(!r.ok)return;const b=await r.json();schedulePending=b.pending||[];scheduleStatusLoadedAt=Date.now();checkNotifications();const badge=document.getElementById('schedulePendingBadge');if(badge){badge.hidden=!b.pendingCount;badge.textContent=String(b.pendingCount);}const link=document.getElementById('scheduleAppLink');if(link)link.setAttribute('aria-label',b.pendingCount?`日程調整 未回答${b.pendingCount}件`:'日程調整を開く');}catch(e){console.warn('Schedule status unavailable');}}
+        let schedulePending = [];
+        let scheduleStatusLoadedAt = 0;
+        let scheduleStatusRequest = null;
+        let pendingInviteHtml = null;
+        let notificationProfileLoaded = false;
+
+        function renderScheduleBadge(count) {
+            const link = document.getElementById('scheduleAppLink');
+            refreshContent(link, count, () => {
+                const badge = document.getElementById('schedulePendingBadge');
+                badge.hidden = count === 0;
+                badge.textContent = count ? String(count) : '';
+                link.setAttribute('aria-label', count ? `日程調整 未回答${count}件` : '日程調整を開く');
+            });
+        }
+
+        async function refreshScheduleStatus(force = false) {
+            if (!auth.currentUser) return;
+            if (scheduleStatusRequest) return scheduleStatusRequest;
+            if (!force && Date.now() - scheduleStatusLoadedAt < 60000) return;
+            scheduleStatusRequest = (async () => {
+                try {
+                    const token = await auth.currentUser.getIdToken();
+                    const response = await fetch('https://asia-northeast1-urakata-app.cloudfunctions.net/lmcScheduleApi/schedule-status',
+                        {headers:{Authorization:'Bearer ' + token}});
+                    if (!response.ok) return;
+                    const data = await response.json();
+                    schedulePending = Array.isArray(data.pending) ? data.pending : [];
+                    scheduleStatusLoadedAt = Date.now();
+                    checkNotifications();
+                    renderScheduleBadge(Number(data.pendingCount) || 0);
+                    const notices = (pendingInviteHtml || '') + pendingScheduleHtml();
+                    if (pendingInviteHtml !== null || notices) setUnifiedNotificationContent(notices);
+                } catch (_) {
+                    console.warn('Schedule status unavailable');
+                } finally {
+                    scheduleStatusRequest = null;
+                }
+            })();
+            return scheduleStatusRequest;
+        }
         window.addEventListener('focus',()=>refreshScheduleStatus());
         let currentUser=null, currentProfile=null, currentUserData=null, myBandsAll=[], currentBandTab=0, targetEvents=[], allUsersCache=[];
         let tempBandIconBlob=null, currentEditingBandId=null, currentEditingBandMembers=[];
@@ -1034,7 +1074,14 @@
                 const cachedAllUsers = localStorage.getItem(CACHE_KEY_ALL_USERS);
                 if (cachedAllUsers) { allUsersCache = JSON.parse(cachedAllUsers); }
 
-                if (targetEvents.length > 0) { renderBandTabs(); } else { renderBandTabsFallback(); }
+                if (cachedEvents || cachedBands) {
+                    renderBandTabs();
+                    if (cachedBands) renderBandList();
+                } else {
+                    renderBandTabsFallback();
+                }
+                checkNotifications();
+                renderScheduleBadge(0);
                 
                 // 2. LIFF初期化と認証
                 await liff.init({liffId: MY_LIFF_ID}); 
@@ -1050,6 +1097,8 @@
                 if(!userSnap.exists()){ location.href=REGISTRATION_URL; return; }
                 currentUserData = userSnap.data();
                 localStorage.setItem(CACHE_KEY_USER, JSON.stringify(currentUserData));
+                notificationProfileLoaded = true;
+                if (isUnifiedNotificationOpen()) window.openNotificationModal();
                 
                 // 管理者権限のチェックとキャッシュの更新
                 const isAdmin = checkIsAdmin(currentUserData);
@@ -1260,6 +1309,12 @@
         function renderBandTabs() {
             const tabs = document.getElementById('bandTabs');
             const slider = document.getElementById('bandSlider');
+            const signature = JSON.stringify(targetEvents.map(({id, name}) => [id, name]));
+            if (slider.dataset.eventTabs === signature) {
+                renderBandList();
+                return;
+            }
+            slider.dataset.eventTabs = signature;
             
             if (targetEvents.length === 0) {
                 tabs.innerHTML = '<div class="band-tab active">すべてのバンド</div>';
@@ -1339,13 +1394,24 @@
         }
 
         function renderBandList(){
-            targetEvents.forEach(ev => { const el = document.getElementById(`bandList-${ev.id}`); if(el) el.innerHTML = ""; });
-            const arcEl = document.getElementById('bandList-archive'); if(arcEl) arcEl.innerHTML = "";
+            const slides = new Map([...document.querySelectorAll('#bandSlider .band-slide[id]')].map(slide => [
+                slide.id, {slide, staged: document.createElement('div')}
+            ]));
+            const arcEl = slides.get('bandList-archive')?.staged;
+            const commitSlides = () => {
+                for (const {slide, staged} of slides.values()) {
+                    refreshContent(slide, staged.innerHTML, () => slide.replaceChildren(...staged.childNodes));
+                }
+            };
 
             const createCard = (b) => {
                 const card = document.createElement('div'); 
                 card.className = 'card band-card';
-                card.onclick = () => openBandDetail(b.id, b); 
+                card.dataset.bandId = b.id;
+                card.onclick = () => {
+                    const band = myBandsAll.find(item => item.id === b.id);
+                    if (band) openBandDetail(b.id, band);
+                };
                 
                 // 画像表示
                 const img = b.icon ? `<img src="${safeImageUrl(b.icon)}" class="band-card-img">` : `<div class="band-card-img" style="display:flex; justify-content:center; align-items:center; color:#ccc; font-size:40px;">${escapeHtml((b.name||"?")[0])}</div>`;
@@ -1385,6 +1451,7 @@
                     </div>`;
                 myBandsAll.forEach(b => arcEl.appendChild(createCard(b)));
                 if (myBandsAll.length === 0) arcEl.insertAdjacentHTML('beforeend', '<div class="lmc-mascot-state" style="grid-column:span 2;"><lmc-cat class="lmc-vector-cat"></lmc-cat><div class="lmc-mascot-title">参加中のバンドはありません</div><div class="lmc-mascot-note">バンドに参加すると、ここに表示されます</div></div>');
+                commitSlides();
                 return;
             }
 
@@ -1397,7 +1464,7 @@
                     let assigned = false;
                     targetEvents.forEach(ev => { 
                         if(eIds.has(ev.id)) { 
-                            document.getElementById(`bandList-${ev.id}`)?.appendChild(createCard(b)); 
+                            slides.get(`bandList-${ev.id}`)?.staged.appendChild(createCard(b));
                             assigned = true; 
                         } 
                     });
@@ -1406,7 +1473,7 @@
             });
             
             // 空の時の処理
-            document.querySelectorAll('.band-slide').forEach(s => { 
+            for (const {staged: s} of slides.values()) {
                 if(!s.children.length) {
                     s.innerHTML = `
                         <div class="lmc-mascot-state" style="grid-column:span 2; height:100%; padding-bottom:80px;">
@@ -1419,7 +1486,8 @@
                         </div>
                     `;
                 }
-            });
+            }
+            commitSlides();
         }
 
         // バンドのお気に入り（いいね）切り替え処理
@@ -1829,15 +1897,16 @@
                 hasNotification = true;
             }
             
-            if (hasNotification) {
-                document.getElementById('headerNotifBadge').classList.add('show'); 
-            } else {
-                document.getElementById('headerNotifBadge').classList.remove('show'); 
-            }
+            refreshBadge(document.getElementById('headerNotifBadge'), hasNotification);
+        }
+
+        function pendingScheduleHtml() {
+            return schedulePending.map(p=>`<a class="notification-item" href="/schedule/?poll=${encodeURIComponent(p.id)}"><span class="material-icons">event_available</span><div class="notif-content"><strong>日程調整が未回答です</strong><div>${escapeHtml(p.title)}</div></div></a>`).join('');
         }
 
         window.openNotificationModal = async () => {
-            openUnifiedNotificationModal();
+            const request = openUnifiedNotificationModal(null, {cachedHtml: pendingScheduleHtml()});
+            if (!notificationProfileLoaded) return;
 
             let html = "";
             if (currentUserData?.pendingInvites && currentUserData.pendingInvites.length > 0) {
@@ -1876,13 +1945,8 @@
             }
 
             
-            if(html === "") {
-                html = "";
-            }
-            
             await refreshScheduleStatus(true);
-            html+=schedulePending.map(p=>`<a class="notification-item" href="/schedule/?poll=${encodeURIComponent(p.id)}"><span class="material-icons">event_available</span><div class="notif-content"><strong>日程調整が未回答です</strong><div>${escapeHtml(p.title)}</div></div></a>`).join('');
-            setUnifiedNotificationContent(html);
+            if (setUnifiedNotificationContent(html + pendingScheduleHtml(), request)) pendingInviteHtml = html;
             checkNotifications(); 
         };
 

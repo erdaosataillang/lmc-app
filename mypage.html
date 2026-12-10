@@ -194,11 +194,12 @@
     <div class="toast" id="toast"></div>
 
     <script type="module">
-        import {db, auth, MY_LIFF_ID} from './js/common.js';
+        import {db, auth, MY_LIFF_ID} from './js/common.js?v=20261210-1';
         import {collection, doc, getDoc, getDocs, query, updateDoc, where} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
         import {signInWithCustomToken, signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
         import {signInFirebaseWithLine} from './js/line-firebase-auth.js';
-        import {openUnifiedNotificationItems} from './js/notification-popover.js?v=20261022-1';
+        import {openUnifiedNotificationItems, setUnifiedNotificationItems} from './js/notification-popover.js?v=20261210-1';
+        import {refreshBackgroundImage, refreshBadge, refreshContent, refreshImage} from './js/visual-refresh.js?v=1';
 
         const DEFAULT_ICON = 'https://ul.h3z.jp/Vnukmtvq.jpg';
         const REGISTRATION_URL = '/lmc/app/userregist.html?sec=LMC&jumpedurl=' + encodeURIComponent(location.origin + '/lmc/app/mypage.html');
@@ -232,9 +233,8 @@
             text('profileName', user.name || '名前未設定');
             document.getElementById('profileName')?.classList.remove('skeleton');
             text('profileKana', user.kana || user.bio || 'LMC MEMBER');
-            document.getElementById('profileAvatar').src = user.icon || DEFAULT_ICON;
-            const hero = document.getElementById('heroBackground');
-            hero.style.backgroundImage = user.headerImage ? `url("${String(user.headerImage).replace(/["\\]/g,'')}")` : '';
+            refreshImage(document.getElementById('profileAvatar'), user.icon, DEFAULT_ICON);
+            refreshBackgroundImage(document.getElementById('heroBackground'), user.headerImage);
             text('yearValue', user.year ? (String(user.year) === '5' ? 'OB/OG' : `${user.year}年`) : '–');
             text('partValue', partLabels[String(user.part || '').toLowerCase()] || '–');
             text('affiliationValue', [user.year ? `${user.year}年` : '', user.faculty || ''].filter(Boolean).join('・') || '未設定');
@@ -248,16 +248,28 @@
             document.getElementById('adminNav').style.display = isAdmin(user) ? '' : 'none';
             localStorage.setItem('lmc_user_cache', JSON.stringify(user));
             localStorage.setItem('lmc_is_admin', isAdmin(user) ? 'true' : 'false');
-            renderNotificationState();
+            renderNotificationState(user);
             const settings = user.notificationSettings || {};
             document.querySelectorAll('[data-setting]').forEach(input => { input.checked = settings[input.dataset.setting] !== false; });
         }
 
         function renderBands() {
             text('bandCount', String(myBands.length));
-            const list = document.getElementById('bandsList'); list.replaceChildren();
-            if (!myBands.length) { const empty=document.createElement('div'); empty.className='card empty'; empty.textContent='参加中のバンドはありません'; list.appendChild(empty); return; }
-            myBands.slice(0,4).forEach(band => {
+            const list = document.getElementById('bandsList');
+            const visibleBands = myBands.slice(0, 4);
+            const key = JSON.stringify(visibleBands.map(band => [band.id, band.name, band.icon, band.memberIds?.length]));
+            refreshContent(list, key, () => list.replaceChildren(createBandRows(visibleBands)));
+        }
+
+        function createBandRows(bands) {
+            const list = document.createDocumentFragment();
+            if (!bands.length) {
+                const empty = document.createElement('div');
+                empty.className = 'card empty';
+                empty.textContent = '参加中のバンドはありません';
+                list.appendChild(empty);
+            }
+            bands.forEach(band => {
                 const a=document.createElement('a'); a.className='band'; a.href='/lmc/app/index.html';
                 const icon=document.createElement('div'); icon.className='band-icon';
                 if (band.icon) { const img=document.createElement('img'); img.src=band.icon; img.alt=''; icon.appendChild(img); } else icon.textContent=(band.name || '?').charAt(0);
@@ -267,24 +279,16 @@
                 const arrow=document.createElement('span'); arrow.className='material-icons-round'; arrow.style.color='#a2abbc'; arrow.textContent='chevron_right';
                 copy.append(name,meta); a.append(icon,copy,arrow); list.appendChild(a);
             });
+            return list;
         }
 
-        function renderNotificationState() {
+        function renderNotificationState(user) {
             const notices=[];
-            const invites = Array.isArray(currentUserData?.pendingInvites) ? currentUserData.pendingInvites.length : 0;
+            const invites = Array.isArray(user?.pendingInvites) ? user.pendingInvites.length : 0;
             if (invites) notices.push({icon:'group_add',title:`バンド招待が${invites}件あります`,body:'マイバンドの通知から確認できます。'});
             notificationItems = notices;
-            document.getElementById('notificationBadge').classList.toggle('show', notices.length > 0);
-            const list=document.getElementById('notificationList'); list.replaceChildren();
-            if (!notices.length) { const empty=document.createElement('div'); empty.className='empty'; empty.textContent='新しい通知はありません'; list.appendChild(empty); return; }
-            notices.forEach(notice => {
-                const row=document.createElement('div'); row.className='notice';
-                const icon=document.createElement('div'); icon.className='row-icon'; icon.innerHTML=`<span class="material-icons-round">${notice.icon}</span>`;
-                const copy=document.createElement('div'); copy.className='row-copy';
-                const title=document.createElement('div'); title.className='row-value'; title.textContent=notice.title;
-                const body=document.createElement('div'); body.className='row-label'; body.style.marginTop='4px'; body.textContent=notice.body;
-                copy.append(title,body); row.append(icon,copy); list.appendChild(row);
-            });
+            refreshBadge(document.getElementById('notificationBadge'), notices.length > 0);
+            setUnifiedNotificationItems(notices);
         }
 
         function openEdit() {
@@ -298,6 +302,13 @@
         async function loadData() {
             const cached=localStorage.getItem('lmc_user_cache');
             if (cached) { try { renderProfile(JSON.parse(cached)); } catch {} }
+            try {
+                const savedBands = JSON.parse(localStorage.getItem('lmc_bands_cache') || 'null');
+                if (Array.isArray(savedBands)) {
+                    myBands = savedBands;
+                    renderBands();
+                }
+            } catch (_) {}
             if (['localhost','127.0.0.1'].includes(location.hostname)) {
                 currentUserData={name:'山田 音楽',kana:'やまだ おんがく',year:'3',faculty:'文学部 音楽文化学科',studentId:'24A001',part:'guitar',tel:'090-0000-0000',role:['lmc_user'],notificationSettings:{lottery:true,timetable:true,announcements:true}};
                 myBands=[{name:'Blue Note',memberIds:['1','2','3','4']},{name:'放課後セッション',memberIds:['1','2','3']}];

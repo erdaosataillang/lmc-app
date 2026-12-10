@@ -1,8 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import {openUnifiedProfileModal} from "./profile-popover.js?v=20261022-3";
+import {openUnifiedProfileModal, refreshOpenProfilePopover} from "./profile-popover.js?v=20261210-1";
 import {applyPartAvatarRing} from "./avatar-ring.js?v=20261119-3";
+import {refreshAvatar} from "./visual-refresh.js?v=1";
 
 const firebaseConfig = { 
     apiKey: "AIzaSyAWtITnn5uMOPBgOY0Bd7Rt5IN1ry8XoJI", 
@@ -18,14 +19,14 @@ export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
 export const MY_LIFF_ID = "2008162165-vVODNp12";
-const safeImageUrl = value => { try { const url = new URL(value || 'https://ul.h3z.jp/Vnukmtvq.jpg', location.href); return ['https:','http:'].includes(url.protocol) ? url.href : 'https://ul.h3z.jp/Vnukmtvq.jpg'; } catch (_) { return 'https://ul.h3z.jp/Vnukmtvq.jpg'; } };
 export const renderHeaderIcons = (d, targetId = 'headerIconCal') => {
     if (!d) return;
     const el = document.getElementById(targetId);
     if (!el) return;
-    el.replaceChildren(Object.assign(document.createElement('img'), {src: safeImageUrl(d.icon), alt: ''}));
+    refreshAvatar(el, d.icon);
     applyPartAvatarRing(el, d);
     el.onclick = () => openUnifiedProfileModal(d);
+    refreshOpenProfilePopover(d);
 };
 
 export const openUserStatusModal = (userData = null) => openUnifiedProfileModal(userData);
@@ -46,10 +47,9 @@ window.renderHeaderIcons = (d) => {
     
     const el = document.getElementById('headerIconBands');
     if (el) {
-        el.replaceChildren(Object.assign(document.createElement('img'), {src: safeImageUrl(d.icon), alt: ''}));
-        el.className = "header-avatar " + r;
-        applyPartAvatarRing(el, d);
-        el.onclick = () => openUnifiedProfileModal(d);
+        for (const name of [...el.classList]) if (name.startsWith('ring-') && name !== r) el.classList.remove(name);
+        if (r && !/\s/.test(r)) el.classList.add(r);
+        renderHeaderIcons(d, el.id);
     }
     
     // 管理者タブ表示制御

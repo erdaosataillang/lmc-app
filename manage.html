@@ -837,8 +837,9 @@
         import { getFirestore, collection, addDoc, getDocs, doc, getDoc, query, orderBy, where, setDoc, updateDoc, serverTimestamp, writeBatch, arrayRemove, arrayUnion } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { getAuth, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { signInFirebaseWithLine } from './js/line-firebase-auth.js';
-        import {openUnifiedProfileModal} from './js/profile-popover.js?v=20261022-3';
-        import {openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261022-1';
+        import {openUnifiedProfileModal, refreshOpenProfilePopover} from './js/profile-popover.js?v=20261210-1';
+        import {isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261210-1';
+        import {refreshAvatar, refreshBadge} from './js/visual-refresh.js?v=1';
         import {applyPartAvatarRing} from './js/avatar-ring.js?v=20261119-3';
         import {mergeBands, removeBandFromEvent} from './js/app-api.js';
         import {hasCueAdminAccess, timetableCueUrl} from './js/cue-links.js?v=1';
@@ -2737,20 +2738,21 @@
             openModal('modal-user-status');
         };
 
-        function checkNotifications() {
-            let hasNotification = false;
-            if(currentUserData?.pendingInvites && currentUserData.pendingInvites.length > 0) {
-                hasNotification = true;
-            }
+        function checkNotifications(user = currentUserData) {
+            refreshBadge(document.getElementById('headerNotifBadge'), user?.pendingInvites?.length > 0);
+        }
 
-            const badge = document.getElementById('headerNotifBadge');
-            if(badge) {
-                badge.style.display = hasNotification ? 'block' : 'none';
-            }
+        function renderManageAvatar(user) {
+            const avatarButton = document.getElementById('headerIconAdmin');
+            refreshAvatar(avatarButton, user.icon);
+            applyPartAvatarRing(avatarButton, user);
+            avatarButton.onclick = () => openUnifiedProfileModal(user);
+            refreshOpenProfilePopover(user);
         }
 
         window.openNotificationModal = async () => {
-            openUnifiedNotificationModal();
+            const request = openUnifiedNotificationModal();
+            if (!currentUserData) return;
 
             let html = "";
             if (currentUserData?.pendingInvites && currentUserData.pendingInvites.length > 0) {
@@ -2788,16 +2790,19 @@
                 }
             }
 
-            if(html === "") {
-                html = "";
-            }
-
-            setUnifiedNotificationContent(html);
+            setUnifiedNotificationContent(html, request);
             checkNotifications();
         };
 
         async function initApp() {
             renderNav();
+            try {
+                const cached = JSON.parse(localStorage.getItem('lmc_user_cache') || 'null');
+                if (cached) {
+                    renderManageAvatar(cached);
+                    checkNotifications(cached);
+                }
+            } catch (_) {}
 
             try {
                 await liff.init({liffId: "2008162165-vVODNp12"});
@@ -2816,15 +2821,9 @@
                 currentUserData = userSnap.data();
                 currentUserData.id = userSnap.id;
 
-                const avatarImg = document.querySelector('#headerIconAdmin img');
-                if (avatarImg) {
-                    avatarImg.src = currentUserData.icon || 'https://ul.h3z.jp/Vnukmtvq.jpg';
-                }
-                const avatarButton = document.getElementById('headerIconAdmin');
-                if (avatarButton) {
-                    applyPartAvatarRing(avatarButton, currentUserData);
-                    avatarButton.onclick = () => openUnifiedProfileModal(currentUserData);
-                }
+                renderManageAvatar(currentUserData);
+                checkNotifications();
+                if (isUnifiedNotificationOpen()) window.openNotificationModal();
 
                 const settingsSnap = await getDoc(doc(db, "system", "settings"));
                 if (settingsSnap.exists()) {

@@ -1,3 +1,5 @@
+import {refreshBackgroundImage, refreshContent, refreshImage} from './visual-refresh.js?v=1';
+
 const DEFAULT_ICON = "https://ul.h3z.jp/Vnukmtvq.jpg";
 
 function safeImageUrl(value, fallback = DEFAULT_ICON) {
@@ -52,6 +54,7 @@ function ensureProfilePopover() {
         @keyframes unifiedProfileFade{from{opacity:0}to{opacity:1}}
         @keyframes unifiedProfileUp{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
         @media(min-width:700px){.unified-profile-backdrop{align-items:center}.unified-profile-card{border-radius:24px}}
+        @media(prefers-reduced-motion:reduce){.unified-profile-backdrop.open,.unified-profile-card{animation:none}}
     `;
     document.head.appendChild(style);
 
@@ -97,9 +100,7 @@ function ensureProfilePopover() {
     return root;
 }
 
-export function openUnifiedProfileModal(userData = null) {
-    const user = userData && Object.keys(userData).length ? userData : readCachedUser();
-    const root = ensureProfilePopover();
+function renderProfilePopover(root, user) {
     const cover = root.querySelector("[data-profile-cover]");
     const icon = root.querySelector("[data-profile-icon]");
     const name = root.querySelector("[data-profile-name]");
@@ -107,26 +108,41 @@ export function openUnifiedProfileModal(userData = null) {
     const tags = root.querySelector("[data-profile-tags]");
     const editCover = root.querySelector(".unified-profile-edit-cover");
 
-    cover.style.backgroundImage = user.headerImage ? `url("${safeImageUrl(user.headerImage)}")` : "linear-gradient(135deg,#c2e7ff,#0b57d0)";
-    icon.src = safeImageUrl(user.icon);
-    name.textContent = `${user.name || "名称未設定"} さん`;
+    refreshBackgroundImage(cover, user.headerImage, "linear-gradient(135deg,#c2e7ff,#0b57d0)");
+    refreshImage(icon, safeImageUrl(user.icon));
+    const displayName = `${user.name || "名称未設定"} さん`;
+    refreshContent(name, displayName, () => { name.textContent = displayName; });
     const lineName = user.lineDisplayName || user.displayName || user.lineName || "";
-    sub.textContent = lineName ? `@${lineName.replace(/^@/, "")}` : "LMC Mobile";
-    root.querySelector("[data-profile-band-count]").textContent = String(joinedBandCount(user));
+    const subtitle = lineName ? `@${lineName.replace(/^@/, "")}` : "LMC Mobile";
+    refreshContent(sub, subtitle, () => { sub.textContent = subtitle; });
+    const count = root.querySelector("[data-profile-band-count]");
+    const bandCount = String(joinedBandCount(user));
+    refreshContent(count, bandCount, () => { count.textContent = bandCount; });
 
-    tags.replaceChildren();
     const tagValues = [user.grade || user.year, user.part, user.faculty]
         .filter((value, index, values) => value && values.indexOf(value) === index)
         .slice(0, 5);
-    tagValues.forEach(value => {
-        const tag = document.createElement("span");
-        tag.className = "unified-profile-tag";
-        tag.textContent = String(value);
-        tags.appendChild(tag);
+    refreshContent(tags, JSON.stringify(tagValues), () => {
+        tags.replaceChildren(...tagValues.map(value => {
+            const tag = document.createElement("span");
+            tag.className = "unified-profile-tag";
+            tag.textContent = String(value);
+            return tag;
+        }));
+        tags.hidden = tagValues.length === 0;
     });
-    tags.hidden = tagValues.length === 0;
     editCover.style.display = typeof window.handleHeaderImageEdit === "function" ? "grid" : "none";
+}
 
+export function refreshOpenProfilePopover(user) {
+    const root = document.getElementById("unified-profile-popover");
+    if (user && root?.classList.contains('open')) renderProfilePopover(root, user);
+}
+
+export function openUnifiedProfileModal(userData = null) {
+    const user = userData && Object.keys(userData).length ? userData : readCachedUser();
+    const root = ensureProfilePopover();
+    renderProfilePopover(root, user);
     root.classList.add("open");
     root.setAttribute("aria-hidden", "false");
     document.documentElement.style.overflow = "hidden";

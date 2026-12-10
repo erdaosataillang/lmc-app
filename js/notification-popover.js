@@ -1,4 +1,11 @@
+import {refreshContent} from './visual-refresh.js?v=1';
+
 let notificationRoot = null;
+let notificationRequest = 0;
+let notificationMode = 'html';
+let lastHtml = null;
+const emptyHtml = '<div class="unified-notification-empty">新しい通知はありません</div>';
+const loadingHtml = '<div class="unified-notification-loading">読み込み中...</div>';
 
 function ensureNotificationPopover() {
     if (notificationRoot) return notificationRoot;
@@ -25,6 +32,7 @@ function ensureNotificationPopover() {
         @keyframes unifiedNotificationFade{from{opacity:0}to{opacity:1}}
         @keyframes unifiedNotificationUp{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
         @media(min-width:700px){.unified-notification-backdrop{align-items:center}.unified-notification-card{border-radius:24px}.unified-notification-handle{display:none}.unified-notification-head{padding-top:18px}}
+        @media(prefers-reduced-motion:reduce){.unified-notification-backdrop.open,.unified-notification-card{animation:none}}
     `;
     document.head.appendChild(style);
 
@@ -54,24 +62,59 @@ function ensureNotificationPopover() {
     return notificationRoot;
 }
 
-export function setUnifiedNotificationContent(html) {
-    const root = ensureNotificationPopover();
-    root.querySelector(".unified-notification-list").innerHTML = html || '<div class="unified-notification-empty">新しい通知はありません</div>';
+function renderNotificationHtml(root, html, animate) {
+    const list = root.querySelector(".unified-notification-list");
+    refreshContent(list, `html:${html}`, () => {
+        const scrollTop = list.scrollTop;
+        list.innerHTML = html;
+        list.scrollTop = scrollTop;
+    }, {animate});
 }
 
-export function openUnifiedNotificationModal(html = null) {
+export function isUnifiedNotificationOpen(request = notificationRequest) {
+    return request === notificationRequest && notificationRoot?.classList.contains('open') && notificationMode === 'html';
+}
+
+export function setUnifiedNotificationContent(html, request = notificationRequest) {
+    if (!isUnifiedNotificationOpen(request)) return false;
+    lastHtml = html || emptyHtml;
+    renderNotificationHtml(notificationRoot, lastHtml, true);
+    return true;
+}
+
+export function openUnifiedNotificationModal(html = null, {cachedHtml = ''} = {}) {
     const root = ensureNotificationPopover();
-    setUnifiedNotificationContent(html === null ? '<div class="unified-notification-loading">読み込み中...</div>' : html);
+    const alreadyOpen = root.classList.contains('open');
+    const request = ++notificationRequest;
+    notificationMode = 'html';
+    if (html !== null) lastHtml = html || emptyHtml;
+    renderNotificationHtml(root, lastHtml ?? (cachedHtml || loadingHtml), alreadyOpen);
+    showNotificationPopover(root);
+    return request;
+}
+
+function showNotificationPopover(root) {
+    const alreadyOpen = root.classList.contains('open');
     root.classList.add("open");
     root.setAttribute("aria-hidden", "false");
     document.documentElement.style.overflow = "hidden";
-    root.querySelector(".unified-notification-close").focus({preventScroll: true});
+    if (!alreadyOpen) root.querySelector(".unified-notification-close").focus({preventScroll: true});
 }
 
-export function openUnifiedNotificationItems(items = []) {
-    const root = ensureNotificationPopover();
+function renderNotificationItems(root, items, animate) {
     const list = root.querySelector(".unified-notification-list");
-    list.replaceChildren();
+    const entries = items.map(item => ({
+        icon: item.icon || 'notifications', title: item.title || 'お知らせ', body: item.body || ''
+    }));
+    refreshContent(list, `items:${JSON.stringify(entries)}`, () => {
+        const scrollTop = list.scrollTop;
+        list.replaceChildren(createNotificationItems(entries));
+        list.scrollTop = scrollTop;
+    }, {animate});
+}
+
+function createNotificationItems(items) {
+    const list = document.createDocumentFragment();
     if (!items.length) {
         const empty = document.createElement("div");
         empty.className = "unified-notification-empty";
@@ -104,14 +147,25 @@ export function openUnifiedNotificationItems(items = []) {
             list.appendChild(row);
         });
     }
-    root.classList.add("open");
-    root.setAttribute("aria-hidden", "false");
-    document.documentElement.style.overflow = "hidden";
-    root.querySelector(".unified-notification-close").focus({preventScroll: true});
+    return list;
+}
+
+export function setUnifiedNotificationItems(items = []) {
+    if (notificationMode !== 'items' || !notificationRoot?.classList.contains('open')) return;
+    renderNotificationItems(notificationRoot, items, true);
+}
+
+export function openUnifiedNotificationItems(items = []) {
+    const root = ensureNotificationPopover();
+    notificationRequest++;
+    notificationMode = 'items';
+    renderNotificationItems(root, items, root.classList.contains('open'));
+    showNotificationPopover(root);
 }
 
 export function closeUnifiedNotificationModal() {
     if (!notificationRoot) return;
+    notificationRequest++;
     notificationRoot.classList.remove("open");
     notificationRoot.setAttribute("aria-hidden", "true");
     document.documentElement.style.overflow = "";
