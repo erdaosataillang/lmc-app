@@ -8,18 +8,19 @@
     <meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>LMC Mobile - マイバンド</title>
     <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <!-- Cropper.js (画像切り抜き用) -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
     <style>
         /* 画面全体のスクロールを禁止し、コンテナ内で制御 */
         html { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
-        body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; font-family: 'Roboto', 'Noto Sans JP', sans-serif; background-color: rgb(241, 244, 249); color: #1f1f1f; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+        body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif; background-color: rgb(241, 244, 249); color: #1f1f1f; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
         
         /* ボトムナビの分だけpaddingをあけてかぶらないようにする */
         .container { max-width: 480px; margin: 0 auto; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; position: relative; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
         .hidden { display: none !important; }
+        .schedule-pending-badge:not([data-refresh-badge]) { display:none; }
         
         /* ヘッダー */
         .app-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgb(241, 244, 249); flex-shrink: 0; z-index: 500; }
@@ -285,7 +286,7 @@
                 <span id="displayActiveEvent" style="display:none; font-size:10px; font-weight:bold; background:#fff3e0; color:#e65100; padding:2px 8px; border-radius:12px; margin-left:4px;"></span>
             </div>
             <div class="header-right" style="display:flex; align-items:center; gap:16px;">
-                <a id="scheduleAppLink" href="/schedule/" aria-label="日程調整を開く" title="日程調整" style="display:flex;align-items:center;color:#5f6368;text-decoration:none;min-width:36px;min-height:36px;justify-content:center;"><span class="material-icons">event_available</span><span id="schedulePendingBadge" hidden style="background:#b3261e;color:white;border-radius:12px;padding:2px 5px;font-size:11px"></span></a>
+                <a id="scheduleAppLink" href="/schedule/" aria-label="日程調整を開く" title="日程調整" style="position:relative;display:flex;align-items:center;color:#5f6368;text-decoration:none;min-width:36px;min-height:36px;justify-content:center;"><span class="material-icons">event_available</span><span id="schedulePendingBadge" class="schedule-pending-badge" style="position:absolute;top:0;right:-4px;background:#b3261e;color:white;border-radius:12px;padding:1px 5px;font-size:11px"><span></span></span></a>
                 <div class="notification-btn" onclick="openNotificationModal()">
                     <span class="material-icons" style="color:#5f6368;">notifications</span>
                     <span class="notification-badge" id="headerNotifBadge"></span>
@@ -691,14 +692,14 @@
     </div>
 
     <script type="module">
-      import { app, db, auth, MY_LIFF_ID } from './js/common.js?v=20261210-1';
+      import { app, db, auth, MY_LIFF_ID } from './js/common.js?v=20261214-1';
         import { collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, onSnapshot, arrayUnion, arrayRemove, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import {getDownloadURL, getStorage, ref as storageRef, uploadBytes} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
         import { signInFirebaseWithLine } from './js/line-firebase-auth.js';
         import {acceptBandInvite, createBandInvite, leaveBandSecurely, loadPublicProfiles} from './js/app-api.js';
-        import {isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261210-1';
-        import {refreshBadge, refreshContent} from './js/visual-refresh.js?v=1';
+        import {cachedInviteNoticeHtml, isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261214-1';
+        import {refreshBadge, refreshContent, refreshRows} from './js/visual-refresh.js?v=2';
         
         const MY_PAGE_URL = "/lmc/app/mypage.html";
         const REGISTRATION_URL = "/lmc/app/userregist.html?sec=LMC&jumpedurl=" + encodeURIComponent(location.origin + "/lmc/app/index.html");
@@ -724,12 +725,13 @@
 
         function renderScheduleBadge(count) {
             const link = document.getElementById('scheduleAppLink');
-            refreshContent(link, count, () => {
-                const badge = document.getElementById('schedulePendingBadge');
-                badge.hidden = count === 0;
-                badge.textContent = count ? String(count) : '';
-                link.setAttribute('aria-label', count ? `日程調整 未回答${count}件` : '日程調整を開く');
-            });
+            const badge = document.getElementById('schedulePendingBadge');
+            if (count > 0) {
+                const label = badge.firstElementChild;
+                refreshContent(label, count, () => { label.textContent = count; }, {animate:badge.classList.contains('show')});
+            }
+            refreshBadge(badge, count > 0);
+            link.setAttribute('aria-label', count ? `日程調整 未回答${count}件` : '日程調整を開く');
         }
 
         async function refreshScheduleStatus(force = false) {
@@ -747,7 +749,7 @@
                     scheduleStatusLoadedAt = Date.now();
                     checkNotifications();
                     renderScheduleBadge(Number(data.pendingCount) || 0);
-                    const notices = (pendingInviteHtml || '') + pendingScheduleHtml();
+                    const notices = (pendingInviteHtml ?? cachedInviteNoticeHtml(currentUserData)) + pendingScheduleHtml();
                     if (pendingInviteHtml !== null || notices) setUnifiedNotificationContent(notices);
                 } catch (_) {
                     console.warn('Schedule status unavailable');
@@ -1400,7 +1402,7 @@
             const arcEl = slides.get('bandList-archive')?.staged;
             const commitSlides = () => {
                 for (const {slide, staged} of slides.values()) {
-                    refreshContent(slide, staged.innerHTML, () => slide.replaceChildren(...staged.childNodes));
+                    refreshRows(slide, staged.children);
                 }
             };
 
@@ -1447,10 +1449,9 @@
                 arcEl.innerHTML = `
                     <div style="grid-column:span 2; background:#fff8e1; border:1px solid #ffe0a3; color:#805600; padding:14px 16px; border-radius:16px; font-size:12px; line-height:1.6; margin-bottom:4px;">
                         <div style="font-size:14px; font-weight:800; margin-bottom:3px;"><span class="material-icons" style="font-size:18px; vertical-align:-4px; margin-right:5px;">event_busy</span>次のイベントはまだ設定されていません</div>
-                        イベントが公開されるまで、参加中のバンドはここで確認できます。
                     </div>`;
                 myBandsAll.forEach(b => arcEl.appendChild(createCard(b)));
-                if (myBandsAll.length === 0) arcEl.insertAdjacentHTML('beforeend', '<div class="lmc-mascot-state" style="grid-column:span 2;"><lmc-cat class="lmc-vector-cat"></lmc-cat><div class="lmc-mascot-title">参加中のバンドはありません</div><div class="lmc-mascot-note">バンドに参加すると、ここに表示されます</div></div>');
+                if (myBandsAll.length === 0) arcEl.insertAdjacentHTML('beforeend', '<div class="lmc-mascot-state" style="grid-column:span 2;"><lmc-cat class="lmc-vector-cat"></lmc-cat><div class="lmc-mascot-title">参加中のバンドはありません</div></div>');
                 commitSlides();
                 return;
             }
@@ -1905,7 +1906,8 @@
         }
 
         window.openNotificationModal = async () => {
-            const request = openUnifiedNotificationModal(null, {cachedHtml: pendingScheduleHtml()});
+            const cachedHtml = (pendingInviteHtml ?? cachedInviteNoticeHtml(currentUserData)) + pendingScheduleHtml();
+            const request = openUnifiedNotificationModal(null, {cachedHtml});
             if (!notificationProfileLoaded) return;
 
             let html = "";

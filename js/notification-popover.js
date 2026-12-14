@@ -1,4 +1,4 @@
-import {refreshContent} from './visual-refresh.js?v=1';
+import {refreshRows} from './visual-refresh.js?v=2';
 
 let notificationRoot = null;
 let notificationRequest = 0;
@@ -7,31 +7,37 @@ let lastHtml = null;
 const emptyHtml = '<div class="unified-notification-empty">新しい通知はありません</div>';
 const loadingHtml = '<div class="unified-notification-loading">読み込み中...</div>';
 
+export function cachedInviteNoticeHtml(user) {
+    const count = Array.isArray(user?.pendingInvites) ? user.pendingInvites.length : 0;
+    if (count === 0) return '';
+    return `<div class="notification-item"><span class="material-icons material-icons-round" aria-hidden="true">group_add</span><strong>バンド招待 ${count}件</strong></div>`;
+}
+
 function ensureNotificationPopover() {
     if (notificationRoot) return notificationRoot;
 
     const style = document.createElement("style");
     style.textContent = `
-        .unified-notification-backdrop{position:fixed;inset:0;z-index:12100;background:rgba(15,23,42,.42);display:none;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));backdrop-filter:blur(4px)}
+        .unified-notification-backdrop{position:fixed;inset:0;z-index:12100;background:rgba(0,0,0,.32);display:none;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
         .unified-notification-backdrop.open{display:flex;animation:unifiedNotificationFade .16s ease-out}
-        .unified-notification-card{width:min(100%,420px);max-height:min(78vh,680px);background:#fff;border-radius:26px;overflow:hidden;box-shadow:0 24px 70px rgba(15,23,42,.28);display:flex;flex-direction:column;animation:unifiedNotificationUp .22s cubic-bezier(.2,.8,.2,1)}
+        .unified-notification-card{width:min(100%,420px);max-height:min(78vh,680px);background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.12);display:flex;flex-direction:column;animation:unifiedNotificationUp .20s ease-out}
         .unified-notification-handle{width:38px;height:4px;border-radius:999px;background:#d7dce3;margin:9px auto 2px;flex:none}
         .unified-notification-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px 14px;border-bottom:1px solid #edf0f4;flex:none}
-        .unified-notification-title{font-size:19px;font-weight:800;color:#172033}
+        .unified-notification-title{font-size:18px;font-weight:700;color:#202124}
         .unified-notification-close{width:34px;height:34px;border:0;border-radius:50%;background:#f1f3f6;color:#536471;display:grid;place-items:center;padding:0;cursor:pointer}
         .unified-notification-list{overflow-y:auto;overscroll-behavior:contain;padding:5px 0 12px}
         .unified-notification-list .notification-item,.unified-notification-list .notice{display:flex!important;align-items:flex-start!important;gap:13px!important;padding:15px 18px!important;border-bottom:1px solid #f0f2f5!important;background:#fff!important;color:#172033!important}
         .unified-notification-list .notification-item.clickable,.unified-notification-list .notice.clickable,.unified-notification-list [onclick]{cursor:pointer}
-        .unified-notification-list .notif-icon-box,.unified-notification-list .row-icon,.unified-notification-list .notification-item>.material-icons{width:40px!important;height:40px!important;border-radius:50%!important;display:grid!important;place-items:center!important;flex:0 0 40px!important;background:#edf4ff;color:#0b57d0}
+        .unified-notification-list .notif-icon-box,.unified-notification-list .row-icon,.unified-notification-list .notification-item>.material-icons{width:34px!important;height:34px!important;border-radius:8px!important;display:grid!important;place-items:center!important;flex:0 0 34px!important;background:#f1f3f4;color:#3c4043}
         .unified-notification-list .notif-icon-box.warning{background:#fdecec!important;color:#d93025!important}
         .unified-notification-list .notif-content,.unified-notification-list .row-copy{min-width:0;flex:1}
-        .unified-notification-list .notif-text,.unified-notification-list .row-value{font-size:14px!important;font-weight:800!important;line-height:1.45!important;color:#172033!important}
+        .unified-notification-list .notif-text,.unified-notification-list .row-value{font-size:14px!important;font-weight:700!important;line-height:1.45!important;color:#202124!important}
         .unified-notification-list .row-label{font-size:12px!important;line-height:1.5!important;color:#667085!important}
         .unified-notification-empty{padding:54px 20px;text-align:center;color:#8a94a3;font-size:14px}
         .unified-notification-loading{padding:44px 20px;text-align:center;color:#8a94a3;font-size:14px}
         @keyframes unifiedNotificationFade{from{opacity:0}to{opacity:1}}
-        @keyframes unifiedNotificationUp{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
-        @media(min-width:700px){.unified-notification-backdrop{align-items:center}.unified-notification-card{border-radius:24px}.unified-notification-handle{display:none}.unified-notification-head{padding-top:18px}}
+        @keyframes unifiedNotificationUp{from{transform:translateY(12px);opacity:.85}to{transform:translateY(0);opacity:1}}
+        @media(min-width:700px){.unified-notification-backdrop{align-items:center}.unified-notification-handle{display:none}.unified-notification-head{padding-top:18px}}
         @media(prefers-reduced-motion:reduce){.unified-notification-backdrop.open,.unified-notification-card{animation:none}}
     `;
     document.head.appendChild(style);
@@ -64,11 +70,9 @@ function ensureNotificationPopover() {
 
 function renderNotificationHtml(root, html, animate) {
     const list = root.querySelector(".unified-notification-list");
-    refreshContent(list, `html:${html}`, () => {
-        const scrollTop = list.scrollTop;
-        list.innerHTML = html;
-        list.scrollTop = scrollTop;
-    }, {animate});
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    refreshRows(list, template.content.children, {animate});
 }
 
 export function isUnifiedNotificationOpen(request = notificationRequest) {
@@ -106,11 +110,7 @@ function renderNotificationItems(root, items, animate) {
     const entries = items.map(item => ({
         icon: item.icon || 'notifications', title: item.title || 'お知らせ', body: item.body || ''
     }));
-    refreshContent(list, `items:${JSON.stringify(entries)}`, () => {
-        const scrollTop = list.scrollTop;
-        list.replaceChildren(createNotificationItems(entries));
-        list.scrollTop = scrollTop;
-    }, {animate});
+    refreshRows(list, createNotificationItems(entries).children, {animate});
 }
 
 function createNotificationItems(items) {

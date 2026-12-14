@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import {openUnifiedProfileModal, refreshOpenProfilePopover} from "./profile-popover.js?v=20261210-1";
-import {applyPartAvatarRing} from "./avatar-ring.js?v=20261119-3";
-import {refreshAvatar} from "./visual-refresh.js?v=1";
+import {openUnifiedProfileModal, refreshOpenProfilePopover} from "./profile-popover.js?v=20261214-1";
+import {applyPartAvatarRing} from "./avatar-ring.js?v=20261214-1";
+import {refreshAvatar} from "./visual-refresh.js?v=2";
 
 const firebaseConfig = { 
     apiKey: "AIzaSyAWtITnn5uMOPBgOY0Bd7Rt5IN1ry8XoJI", 

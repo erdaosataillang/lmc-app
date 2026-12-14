@@ -1,4 +1,4 @@
-import {refreshBackgroundImage, refreshContent, refreshImage} from './visual-refresh.js?v=1';
+import {refreshBackgroundImage, refreshContent, refreshImage} from './visual-refresh.js?v=2';
 
 const DEFAULT_ICON = "https://ul.h3z.jp/Vnukmtvq.jpg";
 
@@ -35,15 +35,15 @@ function ensureProfilePopover() {
 
     const style = document.createElement("style");
     style.textContent = `
-        .unified-profile-backdrop{position:fixed;inset:0;z-index:12000;background:rgba(15,23,42,.42);display:none;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));backdrop-filter:blur(4px)}
+        .unified-profile-backdrop{position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,.32);display:none;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
         .unified-profile-backdrop.open{display:flex;animation:unifiedProfileFade .16s ease-out}
-        .unified-profile-card{width:min(100%,420px);background:#fff;border-radius:26px;overflow:hidden;box-shadow:0 24px 70px rgba(15,23,42,.28);animation:unifiedProfileUp .22s cubic-bezier(.2,.8,.2,1)}
-        .unified-profile-cover{height:112px;background:linear-gradient(135deg,#c2e7ff,#0b57d0);background-position:center;background-size:cover;position:relative}
+        .unified-profile-card{width:min(100%,420px);background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.12);animation:unifiedProfileUp .20s ease-out}
+        .unified-profile-cover{height:112px;background:#e8edf2 center / cover;position:relative}
         .unified-profile-edit-cover{position:absolute;top:14px;left:14px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.42);color:#fff;display:none;place-items:center;padding:0;cursor:pointer}
         .unified-profile-close{position:absolute;top:14px;right:14px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.42);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
-        .unified-profile-body{padding:0 20px 22px}
-        .unified-profile-avatar{width:82px;height:82px;border-radius:50%;border:4px solid #fff;background:#fff;object-fit:cover;margin-top:-42px;position:relative;box-shadow:0 4px 14px rgba(15,23,42,.14)}
-        .unified-profile-name{font-size:22px;font-weight:800;color:#0f1419;margin-top:8px;line-height:1.25;overflow-wrap:anywhere}
+        .unified-profile-body{padding:0 20px 22px;position:relative}
+        .unified-profile-avatar{width:82px;height:82px;border-radius:50%;border:4px solid #fff;background:#fff;object-fit:cover;margin-top:-42px;position:relative}
+        .unified-profile-name{font-size:22px;font-weight:700;color:#202124;margin-top:8px;line-height:1.35;overflow-wrap:anywhere}
         .unified-profile-sub{font-size:13px;color:#536471;margin-top:4px;min-height:18px}
         .unified-profile-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
         .unified-profile-tag{font-size:12px;font-weight:700;color:#31506f;background:#eef5ff;border-radius:999px;padding:6px 10px}
@@ -52,8 +52,8 @@ function ensureProfilePopover() {
         .unified-profile-stat-label{font-size:12px;color:#536471;margin-left:5px}
         .unified-profile-action{width:100%;border:0;border-radius:999px;background:#0b57d0;color:#fff;font:inherit;font-size:14px;font-weight:800;padding:13px 18px;margin-top:18px;cursor:pointer}
         @keyframes unifiedProfileFade{from{opacity:0}to{opacity:1}}
-        @keyframes unifiedProfileUp{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
-        @media(min-width:700px){.unified-profile-backdrop{align-items:center}.unified-profile-card{border-radius:24px}}
+        @keyframes unifiedProfileUp{from{transform:translateY(12px);opacity:.85}to{transform:translateY(0);opacity:1}}
+        @media(min-width:700px){.unified-profile-backdrop{align-items:center}}
         @media(prefers-reduced-motion:reduce){.unified-profile-backdrop.open,.unified-profile-card{animation:none}}
     `;
     document.head.appendChild(style);
@@ -108,12 +108,12 @@ function renderProfilePopover(root, user) {
     const tags = root.querySelector("[data-profile-tags]");
     const editCover = root.querySelector(".unified-profile-edit-cover");
 
-    refreshBackgroundImage(cover, user.headerImage, "linear-gradient(135deg,#c2e7ff,#0b57d0)");
+    refreshBackgroundImage(cover, user.headerImage);
     refreshImage(icon, safeImageUrl(user.icon));
     const displayName = `${user.name || "名称未設定"} さん`;
     refreshContent(name, displayName, () => { name.textContent = displayName; });
     const lineName = user.lineDisplayName || user.displayName || user.lineName || "";
-    const subtitle = lineName ? `@${lineName.replace(/^@/, "")}` : "LMC Mobile";
+    const subtitle = lineName ? `@${String(lineName).replace(/^@/, "")}` : "";
     refreshContent(sub, subtitle, () => { sub.textContent = subtitle; });
     const count = root.querySelector("[data-profile-band-count]");
     const bandCount = String(joinedBandCount(user));

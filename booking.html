@@ -10,7 +10,7 @@
     <meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>LMC Mobile - 合わせ予約</title>
     <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <link rel="stylesheet" href="/css/lmc-loader.css?v=20261105-6">
     <script defer src="/js/lmc-cat.js?v=20261105-2"></script>
     <script defer src="/js/lmc-loader-transition.js?v=20261113-1"></script>
@@ -20,7 +20,7 @@
     <style>
         /* 画面全体のスクロールを禁止し、コンテナ内で制御 */
         html { width: 100%; height: 100%; overflow: hidden; background: rgb(241, 244, 249); overscroll-behavior: none; }
-        body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; font-family: 'Roboto', 'Noto Sans JP', sans-serif; background-color: rgb(241, 244, 249); color: #1f1f1f; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+        body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif; background-color: rgb(241, 244, 249); color: #1f1f1f; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
         
         /* ボトムナビの分だけpaddingをあけてかぶらないようにする */
         .container { max-width: 480px; margin: 0 auto; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; position: relative; padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
@@ -51,9 +51,6 @@
         .calendar-controls { --season-start:#eef4ff; --season-end:#dce9ff; --season-ink:#31567d; display:flex; justify-content:space-between; align-items:center; gap:6px; position:relative; overflow:hidden; isolation:isolate; color:var(--season-ink); background:linear-gradient(125deg,var(--season-start),var(--season-end),var(--season-start)); background-size:180% 180%; padding:8px 10px; border-radius:24px; margin:0 16px 12px; box-shadow:0 2px 8px rgba(0,0,0,.05); flex-shrink:0; z-index:400; animation:seasonGradientDrift 12s ease-in-out infinite; transition:color .55s ease; }
         .seasonal-theme-fade { position:absolute!important; inset:0; z-index:0!important; opacity:0; pointer-events:none; background-size:180% 180%!important; transition:opacity .55s ease; animation:seasonGradientDrift 12s ease-in-out infinite; }
         .seasonal-theme-fade.is-visible { opacity:1; }
-        .calendar-controls::before,.calendar-controls::after { content:""; position:absolute; border-radius:50%; background:rgba(255,255,255,.25); z-index:0; pointer-events:none; }
-        .calendar-controls::before { width:92px; height:92px; right:-24px; top:-58px; animation:seasonOrbOne 8s ease-in-out infinite; }
-        .calendar-controls::after { width:58px; height:58px; left:38%; bottom:-45px; animation:seasonOrbTwo 10s ease-in-out infinite; }
         .calendar-controls > div { position:relative; z-index:2; }
         .view-switcher { display: flex; position: relative; background: rgba(255,255,255,.46); border-radius: 20px; padding: 2px; width: 90px; height: 32px; backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
         .switcher-item { flex: 1; z-index: 2; font-size: 13px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: color 0.3s; color: #5f6368; }
@@ -87,8 +84,6 @@
         .seasonal-calendar-art-defs { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }
         @keyframes seasonGradientDrift { 0%,100% { background-position:0% 50%; } 50% { background-position:100% 50%; } }
         @keyframes seasonArtFloat { 0%,100% { transform:translate(-50%,-50%) rotate(-2deg) scale(1); } 50% { transform:translate(-50%,-56%) rotate(2deg) scale(1.025); } }
-        @keyframes seasonOrbOne { 0%,100% { transform:translate3d(0,0,0) scale(1); } 50% { transform:translate3d(-18px,14px,0) scale(1.08); } }
-        @keyframes seasonOrbTwo { 0%,100% { transform:translate3d(0,0,0); } 50% { transform:translate3d(24px,-12px,0); } }
         
         /* 月カレンダー */
         .month-grid { background: white; border-radius: 20px; padding: 12px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
@@ -414,7 +409,7 @@
                 <div id="weekStrip" class="week-strip"></div>
                 
                 <div id="bookingModeBanner" style="margin:0 0 12px; padding:12px; border-radius:12px; font-size:13px; text-align:center; line-height:1.4;"></div>
-                <div class="booking-tap-hint"><span class="material-icons">touch_app</span><span>予約をタップすると、予約者とバンドの詳細を見られます</span></div>
+                <div class="booking-tap-hint"><span class="material-icons" aria-hidden="true">touch_app</span><span>予約をタップして詳細を表示</span></div>
                 <div class="timeline-container" id="timeline"></div>
             </div>
         </div>
@@ -737,10 +732,10 @@
         import {getDownloadURL, getStorage, ref as storageRef, uploadBytes} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
         import { signInFirebaseWithLine } from './js/line-firebase-auth.js';
         import {createBooking, loadPublicProfile, loadPublicProfiles, removeBooking, transferBooking, updateBooking} from './js/app-api.js?v=20261124-1';
-        import {openUnifiedProfileModal, refreshOpenProfilePopover} from './js/profile-popover.js?v=20261210-1';
-        import {isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261210-1';
-        import {refreshAvatar, refreshBadge} from './js/visual-refresh.js?v=1';
-        import {applyPartAvatarRing, setChristmasAvatarWreath} from './js/avatar-ring.js?v=20261119-3';
+        import {openUnifiedProfileModal, refreshOpenProfilePopover} from './js/profile-popover.js?v=20261214-1';
+        import {cachedInviteNoticeHtml, isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261214-1';
+        import {refreshAvatar, refreshBadge, refreshContent, refreshRows} from './js/visual-refresh.js?v=2';
+        import {applyPartAvatarRing, setChristmasAvatarWreath} from './js/avatar-ring.js?v=20261214-1';
         
         const firebaseConfig = { apiKey: "AIzaSyAWtITnn5uMOPBgOY0Bd7Rt5IN1ry8XoJI", authDomain: "urakata-app.firebaseapp.com", projectId: "urakata-app", storageBucket: "urakata-app.firebasestorage.app", messagingSenderId: "407777765696", appId: "1:407777765696:web:045c2d94729022b4eab2a5", measurementId: "G-9ZRMD26XNJ" };
         const app = initializeApp(firebaseConfig); const db = getFirestore(app); const auth = getAuth(app);
@@ -1121,6 +1116,7 @@
                 }
                 requestAnimationFrame(() => {
                     setTimeout(() => {
+                        if (bookingReady) return;
                         const cachedBandsStr = localStorage.getItem(CACHE_KEY_BANDS);
                         if (cachedBandsStr) myBandsAll = JSON.parse(cachedBandsStr);
                         renderCalendar(true); 
@@ -1445,23 +1441,25 @@
             const newInnerHtml = generateMonthHTML(y, m);
             
             if (animationDirection === 0 || viewContainer.innerHTML.trim() === "") {
-                viewContainer.innerHTML = `<div class="month-page">${newInnerHtml}</div>`;
+                const page = viewContainer.firstElementChild;
+                const month = `${y}-${m}`;
+                if (page?.dataset.month !== month) {
+                    viewContainer.innerHTML = `<div class="month-page" data-month="${month}">${newInnerHtml}</div>`;
+                }
                 loadMonthBookings(y, m, useCache);
                 return;
             }
 
             const oldPage = viewContainer.querySelector('.month-page');
-            const oldContent = oldPage ? oldPage.innerHTML : "";
-
             const wrapper = document.createElement('div');
             wrapper.className = 'month-slider-wrapper';
             
-            const oldDiv = document.createElement('div');
+            const oldDiv = oldPage || document.createElement('div');
             oldDiv.className = 'month-page';
-            oldDiv.innerHTML = oldContent;
 
             const newDiv = document.createElement('div');
             newDiv.className = 'month-page';
+            newDiv.dataset.month = `${y}-${m}`;
             newDiv.innerHTML = newInnerHtml;
 
             viewContainer.innerHTML = '';
@@ -1485,20 +1483,23 @@
 
             loadMonthBookings(y, m, useCache);
 
-            wrapper.addEventListener('transitionend', () => {
-                viewContainer.innerHTML = `<div class="month-page">${newInnerHtml}</div>`;
-                const cacheKey = CACHE_KEY_BOOKINGS_PREFIX + `${y}_${m+1}`;
-                const cached = localStorage.getItem(cacheKey);
-                if(cached) { try { applyBookingDataToMonth(JSON.parse(cached), y, m+1); } catch(e) {} }
-            }, { once: true });
+            wrapper.addEventListener('transitionend', event => {
+                if (event.target === wrapper && wrapper.parentElement === viewContainer) {
+                    viewContainer.replaceChildren(newDiv);
+                }
+            });
         }
 
         function loadMonthBookings(y,m, useCache){
             if (document.hidden || bookingPageHidden) return;
             const displayM = m + 1;
             const cacheKey = CACHE_KEY_BOOKINGS_PREFIX + `${y}_${displayM}`;
-            const cached = localStorage.getItem(cacheKey);
-            if(cached) { try { const data = JSON.parse(cached); loadedBookingsCache = data; applyBookingDataToMonth(data, y, displayM); checkNotifications(); } catch(e) {} }
+            const cached = readStoredBookings(cacheKey);
+            if (cached) {
+                loadedBookingsCache = cached;
+                applyBookingDataToMonth(cached, y, displayM, false);
+                checkNotifications();
+            }
             if (useCache) return;
             if (currentDayUnsub) {
                 currentDayUnsub();
@@ -1514,32 +1515,36 @@
             }
             if (currentMonthUnsub) currentMonthUnsub();
             if (monthSyncToken) hideSyncIndicator(monthSyncToken);
-            const syncToken = showSyncIndicator();
+            const syncToken = cached ? null : showSyncIndicator();
             monthSyncToken = syncToken;
-            currentMonthUnsub = onSnapshot(query(collection(db,"bookings"),where("startTime",">=",new Date(y,m,1)),where("startTime","<=",new Date(y,m+1,0,23,59,59))),(qs)=>{
+            currentMonthUnsub = onSnapshot(query(collection(db,"bookings"),where("startTime",">=",new Date(y,m,1)),where("startTime","<=",new Date(y,m+1,0,23,59,59))), {includeMetadataChanges:true}, qs => {
+                if (qs.metadata.fromCache && cached) return;
+                if (calendarMode !== 'month' || displayDate.getFullYear() !== y || displayDate.getMonth() !== m) return;
                 const bookings = [];
                 qs.forEach(docSnap => { const d = docSnap.data(); bookings.push({ ...d, id: docSnap.id, startTime: d.startTime.toDate().toISOString(), endTime: d.endTime.toDate().toISOString(), type: d.type }); });
                 loadedBookingsCache = bookings;
-                localStorage.setItem(cacheKey, JSON.stringify(bookings));
+                if (!qs.metadata.fromCache) localStorage.setItem(cacheKey, JSON.stringify(bookings));
                 applyBookingDataToMonth(bookings, y, displayM);
                 checkNotifications();
-                hideSyncIndicator(syncToken);
+                if (syncToken) hideSyncIndicator(syncToken);
                 if (monthSyncToken === syncToken) monthSyncToken = null;
             }, (error) => {
                 console.warn("Monthly bookings refresh failed:", error);
-                hideSyncIndicator(syncToken);
+                if (syncToken) hideSyncIndicator(syncToken);
                 if (monthSyncToken === syncToken) monthSyncToken = null;
             });
         }
 
-        function applyBookingDataToMonth(bookings, y, m) {
-            document.querySelectorAll(`.day-cell[id^="day-${y}-${m}-"]`).forEach(cell => {
-                cell.classList.remove('unavailable', 'partial-event', 'concert-event-day');
-                const st = cell.querySelector('.status-label');
-                if(st) { st.innerText = ""; st.style.color = ""; }
-            });
-            document.querySelectorAll(`.event-dots[id^="dots-${y}-${m}-"]`).forEach(el => el.innerHTML = "");
+        function readStoredBookings(cacheKey) {
+            try {
+                const bookings = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+                return Array.isArray(bookings) ? bookings : null;
+            } catch (_) {
+                return null;
+            }
+        }
 
+        function applyBookingDataToMonth(bookings, y, m, animate = true) {
             const stats = {};
             const calendarBookings = appendActiveConcertEventsForMonth(bookings, y, m);
             calendarBookings.forEach(bk => {
@@ -1558,39 +1563,40 @@
                     }
                 }
             });
-            Object.keys(stats).forEach(key => {
-                const data = stats[key]; const cell = document.getElementById(key); if (!cell) return;
-                if (data.eventType === 'unavailable') {
-                    cell.classList.add('unavailable');
-                    if (data.activeConcert) cell.classList.add('concert-event-day');
-                    const st = cell.querySelector('.status-label');
-                    if(st) st.innerText = data.activeConcert ? "定演" : "不可";
-                } else {
-                    if (data.eventType === 'partial') cell.classList.add('partial-event');
-                    if (data.hasConfirmedLottery) {
-                        const st = cell.querySelector('.status-label');
-                        if (st) { st.innerText = "抽選確定"; st.style.color = "#7b1fa2"; }
-                    }
+            document.querySelectorAll(`.day-cell[id^="day-${y}-${m}-"]`).forEach(cell => {
+                const {count = 0, mineCount = 0, eventType, activeConcert, hasConfirmedLottery} = stats[cell.id] || {};
+                const unavailable = eventType === 'unavailable';
+                cell.classList.toggle('unavailable', unavailable);
+                cell.classList.toggle('concert-event-day', unavailable && Boolean(activeConcert));
+                cell.classList.toggle('partial-event', eventType === 'partial');
+                const status = cell.querySelector('.status-label');
+                const label = unavailable ? (activeConcert ? '定演' : '不可') : (hasConfirmedLottery ? '抽選確定' : '');
+                refreshContent(status, label, () => {
+                    status.textContent = label;
+                    status.style.color = label === '抽選確定' ? '#7b1fa2' : '';
+                }, {animate});
+                const dots = [];
+                for (let i = 0; i < (count > 3 ? 1 : count); i++) {
+                    const dot = document.createElement('div');
+                    dot.className = i < mineCount ? 'dot mine' : 'dot';
+                    dots.push(dot);
                 }
-                if (data.count > 0) {
-                    const dotsContainer = document.getElementById(key.replace('day-', 'dots-'));
-                    if (dotsContainer) { 
-                        if (data.count <= 3) { 
-                            for(let i=0; i<data.count; i++) { const dot = document.createElement('div'); dot.className = `dot${i < data.mineCount ? ' mine' : ''}`; dotsContainer.appendChild(dot); }
-                        } else { 
-                            const dot = document.createElement('div'); dot.className = `dot${data.mineCount ? ' mine' : ''}`; dotsContainer.appendChild(dot);
-                            const plus = document.createElement('div'); plus.className = 'dot-plus'; plus.innerText = `+${data.count - 1}`; dotsContainer.appendChild(plus); 
-                        } 
-                    }
+                if (count > 3) {
+                    const plus = document.createElement('div');
+                    plus.className = 'dot-plus';
+                    plus.textContent = `+${count - 1}`;
+                    dots.push(plus);
                 }
+                refreshRows(cell.querySelector('.event-dots'), dots, {animate});
             });
         }
 
-        function renderDayEvents(evs) {
-            evs = appendActiveConcertEvent(evs, displayDate);
-            document.querySelectorAll('.event-block').forEach(el=>el.remove()); 
-
-            if(evs.length===0) return; 
+        let displayedDayBookings = new Map();
+        function renderDayEvents(evs, animate = true) {
+            evs = [...appendActiveConcertEvent(evs, displayDate)];
+            displayedDayBookings = new Map(evs.map(booking => [booking.id, booking]));
+            const slots = [...document.querySelectorAll('#timeline .time-content')];
+            const blocksBySlot = slots.map(() => []);
             
             evs.sort((a,b)=>new Date(a.startTime).getTime() - new Date(b.startTime).getTime()); 
             const clusters=[]; let curC=[], curE=0; 
@@ -1617,14 +1623,18 @@
                     if(!ok){e.colIndex=cols.length; cols.push(end);} 
                 }); 
                 const wP=94/cols.length; 
-                cl.forEach(e=>renderEventBlock(e,e.colIndex*wP,wP));
+                cl.forEach(e => {
+                    const slot = new Date(e.startTime).getHours() - 9;
+                    blocksBySlot[slot]?.push(createEventBlock(e, e.colIndex * wP, wP));
+                });
             });
+            slots.forEach((slot, index) => refreshRows(slot, blocksBySlot[index], {selector:'.event-block', animate}));
         }
 
-        function renderEventBlock(d,l,w){ 
-            const s=new Date(d.startTime), e=new Date(d.endTime), sM=(s.getHours()-9)*60+s.getMinutes(), eM=(e.getHours()-9)*60+e.getMinutes(), slots=document.querySelectorAll('.time-slot'); 
-            if(slots[s.getHours()-9]){ 
-                const cA=slots[s.getHours()-9].querySelector('.time-content'), div=document.createElement('div'); 
+        function createEventBlock(d,l,w){
+                const s=new Date(d.startTime), e=new Date(d.endTime), sM=(s.getHours()-9)*60+s.getMinutes(), eM=(e.getHours()-9)*60+e.getMinutes();
+                const div=document.createElement('div');
+                div.dataset.bookingId = d.id;
                 const blockHeight = Math.max(24, eM-sM-2);
                 div.className='event-block'; div.style.top=(s.getMinutes()+1)+"px"; div.style.height=blockHeight+"px"; div.style.left=l+"%"; div.style.width=w+"%";
                 if (blockHeight < 46 || w < 35) div.classList.add('event-block-compact');
@@ -1660,10 +1670,9 @@
                 div.addEventListener('touchstart', stopTimelineGesture, {passive:true});
                 div.addEventListener('touchend', stopTimelineGesture, {passive:true});
                 div.addEventListener('mousedown', stopTimelineGesture);
-                div.addEventListener('click',(ev)=>{ev.preventDefault(); ev.stopPropagation(); openBookingDetailModal(d.id,d,ev);});
-                div.addEventListener('keydown',(ev)=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault(); openBookingDetailModal(d.id,d,ev);}});
-                cA.appendChild(div); 
-            } 
+                div.addEventListener('click',(ev)=>{ev.preventDefault(); ev.stopPropagation(); openBookingDetailModal(d.id, displayedDayBookings.get(d.id) || d, ev);});
+                div.addEventListener('keydown',(ev)=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault(); openBookingDetailModal(d.id, displayedDayBookings.get(d.id) || d, ev);}});
+                return div;
         }
 
         function loadDayBookings(){
@@ -1671,13 +1680,22 @@
             const sD=new Date(displayDate), eD=new Date(displayDate); 
             sD.setHours(0,0,0,0); eD.setHours(23,59,59,999); 
             const selectedDateKey = formatDateKey(displayDate);
-            isLotteryDay = false;
+            const cacheKey = CACHE_KEY_BOOKINGS_PREFIX + `${sD.getFullYear()}_${sD.getMonth()+1}`;
+            const saved = readStoredBookings(cacheKey);
+            const sDTime = sD.getTime();
+            const eDTime = eD.getTime();
+            const cachedEvents = (saved || loadedBookingsCache).filter(booking => {
+                const start = new Date(booking.startTime).getTime();
+                return start >= sDTime && start <= eDTime;
+            });
+            isLotteryDay = cachedEvents.some(booking => booking.source === 'lottery' && booking.status === 'confirmed');
             currentLotteryRunData = null;
-            updateDayBanner();
+            updateDayBanner(false);
             if (currentLotteryRunUnsub) currentLotteryRunUnsub();
             currentLotteryRunUnsub = onSnapshot(doc(db, "lotteryRuns", selectedDateKey), (snapshot) => {
+                if (calendarMode !== 'day' || formatDateKey(displayDate) !== selectedDateKey) return;
                 currentLotteryRunData = snapshot.exists() ? {id:snapshot.id, ...snapshot.data()} : null;
-                const hasLegacyLotteryBooking = loadedBookingsCache.some(booking => {
+                const hasLegacyLotteryBooking = (readStoredBookings(cacheKey) || loadedBookingsCache).some(booking => {
                     return booking.source === 'lottery' && booking.status === 'confirmed' &&
                         formatDateKey(new Date(booking.startTime)) === selectedDateKey;
                 });
@@ -1686,14 +1704,7 @@
                 if (snapshot.exists()) loadLotteryNotifications();
             }, (error) => console.warn("Lottery status refresh failed:", error));
             
-            // キャッシュからの先行描画
-            const sDTime = sD.getTime();
-            const eDTime = eD.getTime();
-            const cachedEvents = loadedBookingsCache.filter(b => {
-                const bTime = new Date(b.startTime).getTime();
-                return bTime >= sDTime && bTime <= eDTime;
-            });
-            renderDayEvents(cachedEvents);
+            renderDayEvents(cachedEvents, false);
 
             if (currentMonthUnsub) {
                 currentMonthUnsub();
@@ -1707,11 +1718,12 @@
                 currentDayUnsub();
             }
             if (daySyncToken) hideSyncIndicator(daySyncToken);
-            const syncToken = showSyncIndicator();
+            const hasCachedDay = cachedEvents.length > 0 || saved !== null;
+            const syncToken = hasCachedDay ? null : showSyncIndicator();
             daySyncToken = syncToken;
-            const cacheYear = displayDate.getFullYear();
-            const cacheMonth = displayDate.getMonth()+1;
-            currentDayUnsub = onSnapshot(query(collection(db,"bookings"),where("startTime",">=",sD),where("startTime","<=",eD)),(qs)=>{ 
+            currentDayUnsub = onSnapshot(query(collection(db,"bookings"),where("startTime",">=",sD),where("startTime","<=",eD)), {includeMetadataChanges:true}, qs => {
+                if (qs.metadata.fromCache && hasCachedDay) return;
+                if (calendarMode !== 'day' || formatDateKey(displayDate) !== selectedDateKey) return;
                 const evs=[]; 
                 qs.forEach(snap=>{
                     const d=snap.data(); d.id=snap.id; 
@@ -1726,21 +1738,24 @@
                 }
                 
                 // キャッシュの該当部分を更新
-                const newCache = loadedBookingsCache.filter(b => {
+                const monthBookings = readStoredBookings(cacheKey) || loadedBookingsCache.filter(b => {
+                    const date = new Date(b.startTime);
+                    return date.getFullYear() === sD.getFullYear() && date.getMonth() === sD.getMonth();
+                });
+                const newCache = monthBookings.filter(b => {
                     const bTime = new Date(b.startTime).getTime();
                     return bTime < sDTime || bTime > eDTime;
                 }).concat(evs);
                 loadedBookingsCache = newCache;
-                const cacheKey = CACHE_KEY_BOOKINGS_PREFIX + `${cacheYear}_${cacheMonth}`;
-                localStorage.setItem(cacheKey, JSON.stringify(newCache));
+                if (!qs.metadata.fromCache) localStorage.setItem(cacheKey, JSON.stringify(newCache));
                 checkNotifications();
 
                 renderDayEvents(evs);
-                hideSyncIndicator(syncToken);
+                if (syncToken) hideSyncIndicator(syncToken);
                 if (daySyncToken === syncToken) daySyncToken = null;
             }, (error) => {
                 console.warn("Daily bookings refresh failed:", error);
-                hideSyncIndicator(syncToken);
+                if (syncToken) hideSyncIndicator(syncToken);
                 if (daySyncToken === syncToken) daySyncToken = null;
             });
         }
@@ -1792,58 +1807,42 @@
             return target < today;
         }
 
-        function updateDayBanner() {
+        function updateDayBanner(animate = true) {
             const banner = document.getElementById('bookingModeBanner');
+            const render = ([background, color, border, icon, title, detail]) => {
+                refreshContent(banner, JSON.stringify([icon, title, detail]), () => {
+                    banner.style.backgroundColor = background;
+                    banner.style.color = color;
+                    banner.style.border = `1px solid ${border}`;
+                    banner.innerHTML = `<div style="font-weight:700;font-size:14px;"><span class="material-icons" aria-hidden="true" style="font-size:18px;vertical-align:middle;">${icon}</span> ${escapeHtml(title)}</div><div style="font-size:12px;margin-top:2px;">${detail}</div>`;
+                }, {animate});
+            };
             if (isPastDate(displayDate)) {
-                // 過去日の場合
-                banner.style.backgroundColor = '#f1f3f4'; 
-                banner.style.color = '#5f6368'; 
-                banner.style.border = '1px solid #dadce0'; 
-                banner.innerHTML = `<div style="font-weight:bold; font-size:14px;"><span class="material-icons" style="font-size:18px; vertical-align:middle;">history</span> 過去の予約</div><div style="font-size:11px;">この日の新規予約は終了しています。</div>`;
+                render(['#f1f3f4', '#5f6368', '#dadce0', 'history', '過去の予約', 'この日の予約受付は終了しました。']);
                 return;
             }
 
             if (activeConcertIncludesDate(displayDate)) {
-                banner.style.backgroundColor = '#e6f4ea';
-                banner.style.color = '#0d652d';
-                banner.style.border = '1px solid #b7dfc2';
-                banner.innerHTML = `<div style="font-weight:bold; font-size:14px;"><span class="material-icons" style="font-size:18px; vertical-align:middle;">event_busy</span> ${escapeHtml(getActiveConcertTitle())}</div><div style="font-size:11px;">終日イベントのため、合わせ予約はできません。</div>`;
+                render(['#e6f4ea', '#0d652d', '#b7dfc2', 'event_busy', getActiveConcertTitle(), '終日予約できません。']);
                 return;
             }
 
             if (!systemSettingsReady) {
-                banner.style.backgroundColor = '#f1f3f4';
-                banner.style.color = '#5f6368';
-                banner.style.border = '1px solid #dadce0';
-                banner.innerHTML = `<div style="font-weight:bold; font-size:14px;"><span class="material-icons" style="font-size:18px; vertical-align:middle;">sync</span> 予約方式を確認中</div><div style="font-size:11px;">最新の抽選設定を読み込んでいます。</div>`;
+                render(['#f1f3f4', '#5f6368', '#dadce0', 'sync', '予約方式を確認中', '']);
                 return;
             }
 
-            let mode = currentSystemSettings.reservationMode || currentSystemSettings.bookingMode || 'first_come';
-            // 抽選の実行記録が作られた日だけ、空き枠を先着順へ切り替える
-            if (mode === 'lottery' && isLotteryDay) {
-                mode = 'first_come';
-            }
-
-            if (mode === 'lottery') {
-                banner.style.backgroundColor = '#fff3e0'; 
-                banner.style.color = '#e65100'; 
-                banner.style.border = '1px solid #ffe0b2'; 
-                banner.innerHTML = `<div style="font-weight:bold; font-size:14px;"><span class="material-icons" style="font-size:18px;">casino</span> 抽選受付中</div><div style="font-size:11px;">希望を提出してください。後日確定します。</div>`;
+            const mode = currentSystemSettings.reservationMode || currentSystemSettings.bookingMode || 'first_come';
+            if (mode === 'lottery' && !isLotteryDay) {
+                render(['#fff3e0', '#a33b00', '#ffe0b2', 'casino', '抽選受付中', '希望時間を申し込めます。']);
+            } else if (isLotteryDay) {
+                render(['#f3e5f5', '#7b1fa2', '#e1bee7', 'verified', '抽選確定', '空き枠は先着順で予約できます。']);
             } else {
-                banner.style.backgroundColor = isLotteryDay ? '#f3e5f5' : '#e8f0fe';
-                banner.style.color = isLotteryDay ? '#7b1fa2' : '#1967d2';
-                banner.style.border = isLotteryDay ? '1px solid #e1bee7' : '1px solid #d2e3fc';
-                const title = isLotteryDay ? '抽選確定' : '先着順モード';
-                const icon = isLotteryDay ? 'verified' : 'flash_on';
-                const detail = isLotteryDay ? '抽選結果が確定しました。空いている時間は先着で予約できます。' : '即時確定します。';
-                banner.innerHTML = `<div style="font-weight:bold; font-size:14px;"><span class="material-icons" style="font-size:18px;">${icon}</span> ${title}</div><div style="font-size:11px;">${detail}</div>`;
+                render(['#e8f0fe', '#1967d2', '#d2e3fc', 'flash_on', '先着順', '']);
             }
         }
 
         function renderDayView(animationDirection = 0){ 
-            updateDayBanner();
-            
             const container=document.getElementById('timeline'); 
             container.innerHTML=""; 
             
@@ -2752,7 +2751,7 @@
         };
 
         let bookingNotificationRequest = null;
-        let bookingInviteHtml = '';
+        let bookingInviteHtml = null;
 
         function checkNotifications() { 
             let hasNotification = false;
@@ -2770,13 +2769,15 @@
             
             refreshBadge(document.getElementById('headerNotifBadge'), hasNotification);
             if (isUnifiedNotificationOpen(bookingNotificationRequest)) {
-                setUnifiedNotificationContent(lotteryNotificationHtml() + myBandBookingNotificationHtml() + bookingInviteHtml,
+                setUnifiedNotificationContent(lotteryNotificationHtml() + myBandBookingNotificationHtml() +
+                    (bookingInviteHtml ?? cachedInviteNoticeHtml(currentUserData)),
                     bookingNotificationRequest);
             }
         }
 
         window.openNotificationModal = async () => {
-            const cachedHtml = lotteryNotificationHtml() + myBandBookingNotificationHtml();
+            const cachedHtml = lotteryNotificationHtml() + myBandBookingNotificationHtml() +
+                (bookingInviteHtml ?? cachedInviteNoticeHtml(currentUserData));
             const request = openUnifiedNotificationModal(null, {cachedHtml});
             bookingNotificationRequest = request;
             if (!bookingReady) return;
