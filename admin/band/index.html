@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Bands Management - LMC Admin</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,14 +11,25 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- 共通CSS -->
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin-responsive.css?v=1">
     <link rel="stylesheet" href="/css/lmc-loader.css">
     <script defer src="/js/lmc-loader-transition.js?v=20261113-1"></script>
     <style>
         /* 万が一の真っ白防止用 */
         body.loading-failed { display: block !important; }
+        .band-field-label { display:none; }
+        @media (max-width: 1023px) {
+            .band-table, .band-table tbody { display:block; }
+            .band-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+            .band-table .band-row { display:grid; gap:.375rem; padding:.875rem; }
+            .band-table .band-row > td { display:block; max-width:none; padding:0; text-align:left; overflow:visible; overflow-wrap:anywhere; white-space:normal; }
+            .band-table .band-row > td.band-events { display:flex; flex-wrap:wrap; }
+            .band-field-label { display:inline; margin-right:.5rem; color:#475569; font-size:.75rem; font-weight:600; }
+            .band-name-button { width:100%; text-align:left; }
+        }
     </style>
 </head>
-<body id="main-body" class="min-h-screen flex overflow-hidden bg-[#f8fafc]">
+<body id="main-body" class="admin-shell min-h-screen flex overflow-hidden bg-[#f8fafc]">
     <!-- ローディング画面 (真っ白防止) -->
     <div id="initial-loader" class="fixed inset-0 z-[100] bg-white flex flex-col items-center justify-center transition-opacity duration-300" role="status" aria-live="polite">
         <img class="lmc-wave-loader" src="/assets/lmc-wave-loader.svg" alt="">
@@ -41,16 +52,16 @@
         </header>
 
         <!-- ツールバー -->
-        <div class="bg-white rounded-[28px] shadow-sm border border-gray-100 p-6 mb-6">
+        <div class="admin-toolbar bg-white rounded-[28px] shadow-sm border border-gray-100 p-6 mb-6">
             <div class="flex flex-wrap items-center gap-4">
                 <!-- 検索ボックス -->
-                <div class="flex flex-1 items-center gap-3 bg-gray-50 px-5 py-3 rounded-2xl min-w-[240px] focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+                <div class="admin-search flex flex-1 items-center gap-3 bg-gray-50 px-5 py-3 rounded-2xl min-w-[240px] focus-within:ring-2 focus-within:ring-blue-100 transition-all">
                     <i class="fa-solid fa-magnifying-glass text-gray-400"></i>
                     <input type="text" id="band-search-input" placeholder="バンド名・メンバー名で検索..." class="bg-transparent border-none outline-none text-sm w-full font-bold">
                 </div>
 
                 <!-- イベント絞り込み -->
-                <div class="flex items-center gap-3 bg-gray-50 px-4 py-2 rounded-xl border border-gray-100 shadow-sm">
+                <div class="admin-filter flex items-center gap-3 bg-gray-50 px-4 py-2 rounded-xl border border-gray-100 shadow-sm">
                     <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest whitespace-nowrap">出演イベント</span>
                     <select id="event-filter" class="bg-transparent border-none outline-none text-xs font-bold text-gray-700 cursor-pointer focus:ring-0">
                         <option value="">すべて表示</option>
@@ -76,16 +87,16 @@
         <!-- 一覧テーブル -->
         <div class="bg-white rounded-[28px] shadow-sm border border-gray-100 overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left">
-                    <thead class="text-gray-400 uppercase text-[9px] font-extrabold tracking-widest border-b border-gray-50 bg-gray-50/50">
-                        <tr>
-                            <th class="px-8 py-5">バンド名 / システムID</th>
-                            <th class="px-8 py-5">メンバー構成</th>
-                            <th class="px-8 py-5">出演予定イベント</th>
-                            <th class="px-8 py-5 text-right">Cueシート</th>
+                <table class="band-table w-full text-left" role="table">
+                    <thead role="rowgroup" class="text-gray-400 uppercase text-[9px] font-extrabold tracking-widest border-b border-gray-50 bg-gray-50/50">
+                        <tr role="row">
+                            <th class="px-8 py-5" scope="col" role="columnheader">バンド名 / システムID</th>
+                            <th class="px-8 py-5" scope="col" role="columnheader">メンバー構成</th>
+                            <th class="px-8 py-5" scope="col" role="columnheader">出演予定イベント</th>
+                            <th class="px-8 py-5 text-right" scope="col" role="columnheader">Cueシート</th>
                         </tr>
                     </thead>
-                    <tbody id="bands-list-body" class="text-sm">
+                    <tbody id="bands-list-body" class="text-sm" role="rowgroup">
                         <tr>
                             <td colspan="4" class="px-8 py-10 text-center text-gray-400 font-bold">
                                 <div class="lmc-loading-state" role="status">
@@ -190,7 +201,7 @@
 
     <!-- Logic -->
     <script type="module">
-        import { initAdminPage, auth, db, escapeHtml, safeImageUrl } from "/js/admin-common.js?v=20261118-2";
+        import { initAdminPage, auth, db, escapeHtml, safeImageUrl } from "/js/admin-common.js?v=20261215-1";
         import {mergeBands, removeBandFromEvent} from "/js/app-api.js";
         import { collection, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -275,25 +286,30 @@
                 }).join(' ');
 
                 return `
-                <tr onclick="window.showBandDetail('${band.id}')" class="cursor-pointer border-b border-gray-50 transition-all ${band.isArchived ? 'bg-gray-100 opacity-60 grayscale' : 'hover:bg-gray-50'}">
-                    <td class="px-8 py-5 flex items-center gap-3">
-                        ${band.icon ? `<img src="${safeImageUrl(band.icon)}" class="w-10 h-10 rounded-lg object-cover">` : `<div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600 font-bold">${escapeHtml((band.name || "?")[0])}</div>`}
-                        <div>
-                            <span class="font-bold text-gray-800 block">${escapeHtml(band.name || 'No Name')}</span>
-                            <span class="text-[9px] text-gray-400 font-bold uppercase">ID: ${band.id.substring(0,8)}</span>
-                        </div>
+                <tr role="row" onclick="window.showBandDetail('${band.id}')" class="band-row cursor-pointer border-b border-gray-100 transition-colors ${band.isArchived ? 'bg-gray-100 opacity-60 grayscale' : 'hover:bg-gray-50'}">
+                    <td role="cell" class="px-8 py-5">
+                        <button type="button" class="band-name-button flex items-center gap-3">
+                            ${band.icon ? `<img src="${safeImageUrl(band.icon)}" alt="" class="w-10 h-10 shrink-0 rounded-lg object-cover">` : `<span class="w-10 h-10 shrink-0 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600 font-bold" aria-hidden="true">${escapeHtml((band.name || "?")[0])}</span>`}
+                            <span class="min-w-0">
+                                <span class="font-bold text-gray-800 block break-words">${escapeHtml(band.name || '名称未設定')}</span>
+                                <span class="text-[9px] text-gray-500 font-bold uppercase">ID: ${band.id.substring(0,8)}</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-right ml-auto shrink-0 text-xs text-gray-400" aria-hidden="true"></i>
+                        </button>
                     </td>
-                    <td class="px-8 py-5 text-xs text-gray-500 font-medium truncate max-w-xs">${membersNames}</td>
-                    <td class="px-8 py-5 flex flex-wrap gap-1">
-                        ${eventNames || '<span class="text-gray-300 text-[10px] font-bold italic">No Events</span>'}
+                    <td role="cell" class="px-8 py-5 text-xs text-gray-500 font-medium truncate max-w-xs"><span class="band-field-label" aria-hidden="true">メンバー</span>${membersNames || '未登録'}</td>
+                    <td role="cell" class="band-events px-8 py-5">
+                        <span class="band-field-label" aria-hidden="true">出演予定</span>
+                        ${eventNames || '<span class="text-gray-500 text-xs">予定なし</span>'}
                     </td>
-                    <td class="px-8 py-5 text-right">
+                    <td role="cell" class="px-8 py-5 text-right">
+                        <span class="band-field-label" aria-hidden="true">Cueシート</span>
                         ${band.latestCueSheetId ? 
-                            `<a href="https://app.urakatabu.com/lmc/app/cue.html?cueID=${band.latestCueSheetId}" target="_blank" onclick="event.stopPropagation()" class="inline-flex items-center gap-1.5 bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all border border-blue-100 shadow-sm">
+                            `<a href="https://app.urakatabu.com/lmc/app/cue.html?cueID=${band.latestCueSheetId}" target="_blank" onclick="event.stopPropagation()" class="admin-touch inline-flex items-center gap-1.5 bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all border border-blue-100 shadow-sm">
                                 <i class="fa-solid fa-file-code"></i> Web Cue
                             </a>` : 
                         band.latestCuesheetUrl ? 
-                            `<a href="${safeImageUrl(band.latestCuesheetUrl, '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-600 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all border border-emerald-100 shadow-sm">
+                            `<a href="${safeImageUrl(band.latestCuesheetUrl, '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="admin-touch inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-600 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all border border-emerald-100 shadow-sm">
                                 <i class="fa-solid fa-image"></i> 画像
                             </a>` : 
                             `<span class="text-gray-300 text-[10px] font-bold italic px-4">未提出</span>`

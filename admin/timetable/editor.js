@@ -1,4 +1,4 @@
-import {initAdminPage, db, escapeHtml, safeImageUrl} from '/js/admin-common.js?v=20261128-timetable';
+import {initAdminPage, db, escapeHtml, safeImageUrl} from '/js/admin-common.js?v=20261215-1';
 import {collection, doc, FieldPath, getDoc, getDocs, query, runTransaction, serverTimestamp, where} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 import {timetableCueUrl} from '../../js/cue-links.js?v=2';
 import {createTimetableDraft, fillTimetableTimes, moveTimetableEntry, timetableEntriesForSave} from './model.js?v=1';
@@ -65,7 +65,7 @@ function render() {
             <label class="flex min-w-0 flex-col gap-1 text-xs font-bold text-gray-600">開始時刻
                 <input class="tt-control w-full" type="time" data-field="time" value="${escapeHtml(entry.time)}">
             </label>
-            <div class="flex gap-1 self-end">
+            <div class="tt-order flex gap-1 self-end">
                 <button type="button" class="h-10 w-8 sm:w-10 rounded-xl bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-40" data-action="up" aria-label="出演順を前へ" ${index === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
                 <button type="button" class="h-10 w-8 sm:w-10 rounded-xl bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-40" data-action="down" aria-label="出演順を後ろへ" ${index === dayEntries.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
             </div>

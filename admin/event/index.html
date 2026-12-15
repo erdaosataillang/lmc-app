@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Events - LMC Admin</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,11 +11,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- 共通CSS -->
     <link rel="stylesheet" href="/css/style.css">
-    <style>
-        @media (max-width:1023px) { #sidebar-container { display:none; } }
-    </style>
+    <link rel="stylesheet" href="/css/admin-responsive.css?v=1">
 </head>
-<body class="min-h-screen flex overflow-hidden bg-[#f8fafc] hidden">
+<body class="admin-shell min-h-screen flex overflow-hidden bg-[#f8fafc] hidden">
     <div id="sidebar-container"></div>
 
     <!-- メインコンテンツ -->
@@ -28,9 +26,9 @@
         </header>
 
         <!-- ツールバー -->
-        <div class="bg-white rounded-[28px] shadow-sm border border-gray-100 p-6 mb-8">
+        <div class="admin-toolbar bg-white rounded-[28px] shadow-sm border border-gray-100 p-6 mb-8">
             <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-1 items-center gap-3 bg-gray-50 px-5 py-3 rounded-2xl max-w-md focus-within:ring-2 focus-within:ring-sky-100 transition-all">
+                <div class="admin-search flex flex-1 items-center gap-3 bg-gray-50 px-5 py-3 rounded-2xl max-w-md focus-within:ring-2 focus-within:ring-sky-100 transition-all">
                     <i class="fa-solid fa-magnifying-glass text-gray-400"></i>
                     <input type="text" id="event-search-input" placeholder="イベント名で検索..." class="bg-transparent border-none outline-none text-sm w-full font-bold placeholder:font-medium placeholder:text-gray-300">
                 </div>
@@ -59,7 +57,7 @@
                     <label class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-2">イベント名</label>
                     <input type="text" id="new-event-name" placeholder="例: 25年5月定演" class="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-sky-100 transition-all">
                 </div>
-                <div class="grid grid-cols-2 gap-4">
+                <div class="admin-field-grid grid grid-cols-2 gap-4">
                     <div>
                         <label class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-2">開始日</label>
                         <input type="date" id="new-event-start-date" class="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-sky-100 transition-all">
@@ -89,7 +87,7 @@
 
     <!-- Logic -->
     <script type="module">
-        import { initAdminPage, db, escapeHtml, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261128-timetable";
+        import { initAdminPage, db, escapeHtml, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261215-1";
         import { collection, onSnapshot, setDoc, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         let eventsData = [];
@@ -149,7 +147,7 @@
                     : `<span class="bg-sky-100 text-sky-600 px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest">Upcoming</span>`;
 
                 return `
-                <div class="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group flex flex-col justify-between relative overflow-hidden">
+                <div class="admin-list-card bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group flex flex-col justify-between relative overflow-hidden">
                     <div class="absolute -right-4 -top-4 opacity-[0.05] group-hover:opacity-[0.1] transition-opacity">
                         <i class="fa-solid fa-bullhorn text-[100px]"></i>
                     </div>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Dashboard - LMC Admin</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -13,6 +13,7 @@
     <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <!-- 共通CSS -->
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin-responsive.css?v=1">
     <link rel="stylesheet" href="/css/lmc-loader.css">
     <script defer src="/js/lmc-loader-transition.js?v=20261113-1"></script>
     <style>
@@ -20,7 +21,7 @@
         body.loading-failed { display: block !important; }
     </style>
 </head>
-<body id="main-body" class="min-h-screen flex overflow-hidden bg-[#f8fafc]">
+<body id="main-body" class="admin-shell min-h-screen flex overflow-hidden bg-[#f8fafc]">
     <!-- ローディング画面 (真っ白防止) -->
     <div id="initial-loader" class="fixed inset-0 z-[100] bg-white flex flex-col items-center justify-center transition-opacity duration-300" role="status" aria-live="polite">
         <img class="lmc-wave-loader" src="/assets/lmc-wave-loader.svg" alt="">
@@ -47,7 +48,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             
             <!-- バンド -->
-            <a href="./band/" class="group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
+            <a href="./band/" class="admin-list-card group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
                 <div class="absolute -right-6 -top-6 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity">
                     <i class="fa-solid fa-users-rectangle text-[150px]"></i>
                 </div>
@@ -65,7 +66,7 @@
             </a>
 
             <!-- イベント -->
-            <a href="./event/" class="group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
+            <a href="./event/" class="admin-list-card group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
                 <div class="absolute -right-6 -top-6 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity">
                     <i class="fa-solid fa-bullhorn text-[150px]"></i>
                 </div>
@@ -83,7 +84,7 @@
             </a>
 
             <!-- Cueシート -->
-            <a href="./cue/" class="group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
+            <a href="./cue/" class="admin-list-card group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
                 <div class="absolute -right-6 -top-6 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity">
                     <i class="fa-solid fa-file-invoice text-[150px]"></i>
                 </div>
@@ -101,7 +102,7 @@
             </a>
 
             <!-- 部員 -->
-            <a href="./user/" class="group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
+            <a href="./user/" class="admin-list-card group relative bg-white p-8 rounded-[32px] shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all overflow-hidden block">
                 <div class="absolute -right-6 -top-6 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity">
                     <i class="fa-solid fa-user-gear text-[150px]"></i>
                 </div>
@@ -141,22 +142,22 @@
                 <i class="fa-solid fa-chevron-right ml-auto text-gray-200 group-hover:text-amber-500 transition-colors"></i>
             </a>
 
-            <a href="./expenses/" class="bg-white p-6 rounded-[24px] border border-gray-100 shadow-sm hover:bg-gray-50 flex items-center gap-4 transition-all group">
-                <div class="w-12 h-12 bg-orange-50 text-orange-500 rounded-xl flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-colors shadow-sm">
-                    <i class="fa-solid fa-coins text-xl"></i>
+            <a href="./timetable/" class="bg-white p-6 rounded-[24px] border border-gray-100 shadow-sm hover:bg-gray-50 flex items-center gap-4 transition-all group">
+                <div class="w-12 h-12 shrink-0 bg-sky-50 text-sky-600 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-list-ol text-xl" aria-hidden="true"></i>
                 </div>
                 <div>
-                    <h4 class="font-bold text-gray-800">部費の管理 (仮)</h4>
-                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Accounting - Beta</p>
+                    <h4 class="font-bold text-gray-800">タイムテーブル</h4>
+                    <p class="text-xs text-gray-500">出演順・開始時刻・公開設定</p>
                 </div>
-                <i class="fa-solid fa-chevron-right ml-auto text-gray-200 group-hover:text-orange-500 transition-colors"></i>
+                <i class="fa-solid fa-chevron-right ml-auto text-gray-400" aria-hidden="true"></i>
             </a>
         </div>
     </main>
 
     <!-- Logic -->
     <script type="module">
-        import { initAdminPage, db, auth, LIFF_ID, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261128-timetable";
+        import { initAdminPage, db, auth, LIFF_ID, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261215-1";
         import { signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { collection, getCountFromServer, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import { signInFirebaseWithLine } from "/js/line-firebase-auth.js?v=20261031-3";

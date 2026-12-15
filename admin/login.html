@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Login - LMC Admin</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,12 +11,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- 共通CSS -->
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin-responsive.css?v=1">
     <link rel="stylesheet" href="/css/lmc-loader.css">
     <script defer src="/js/lmc-loader-transition.js?v=20261113-1"></script>
     <!-- LIFF SDK -->
     <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
-<body class="min-h-screen flex items-center justify-center bg-[#f8fafc] p-6">
+<body class="admin-login min-h-screen flex items-center justify-center bg-[#f8fafc] p-6">
 
     <div class="w-full max-w-md animate-in fade-in zoom-in duration-500">
         <!-- ロゴエリア -->
@@ -33,7 +34,7 @@
         </div>
 
         <!-- ログインカード -->
-        <div class="bg-white rounded-[40px] p-10 shadow-sm border border-gray-100 text-center">
+        <div class="admin-login-card bg-white rounded-[40px] p-10 shadow-sm border border-gray-100 text-center">
             <h2 class="text-xl font-black text-gray-800 mb-2">管理者ログイン</h2>
             <p class="text-sm text-gray-500 font-medium mb-10">
                 管理パネルにアクセスするには<br>LINEアカウントで認証してください。
@@ -71,7 +72,7 @@
 
     <!-- Logic -->
     <script type="module">
-        import { auth, LIFF_ID, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261118-2";
+        import { auth, LIFF_ID, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261215-1";
         import { signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { signInFirebaseWithLine } from "/js/line-firebase-auth.js?v=20261031-3";
 

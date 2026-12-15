@@ -88,56 +88,77 @@ export function initAdminPage(activePageId, callback) {
     });
 }
 
+const adminLinks = [
+    ['dashboard', '/', 'house', 'ダッシュボード', 'blue'],
+    ['bands', '/band/', 'users-rectangle', 'バンド管理', 'purple'],
+    ['cuesheets', '/cue/', 'file-invoice', 'Cueシート', 'pink'],
+    ['users', '/user/', 'user-gear', '個人管理', 'indigo'],
+    ['reservation', '/booking/', 'calendar-check', '予約管理', 'red'],
+    ['maintenance', '/maintenance/', 'screwdriver-wrench', 'メンテナンス', 'gray'],
+    ['events', '/event/', 'bullhorn', 'イベント管理', 'sky'],
+    ['timetable', '/timetable/', 'list-ol', 'タイムテーブル', 'sky'],
+];
+
+const desktopAdminLayout = window.matchMedia('(min-width: 1024px)');
+let closeMenuOnDesktop;
+
 function renderSidebar(activePage, user) {
     const container = document.getElementById('sidebar-container');
     if (!container) return;
 
-    const getActiveClass = (id) => {
-        if (activePage === id) {
-            switch(id) {
-                case 'dashboard': return 'bg-blue-50 text-blue-600 font-bold shadow-sm';
-                case 'bands':     return 'bg-purple-50 text-purple-600 font-bold shadow-sm';
-                case 'cuesheets': return 'bg-pink-50 text-pink-600 font-bold shadow-sm';
-                case 'users':     return 'bg-indigo-50 text-indigo-600 font-bold shadow-sm';
-                case 'reservation': return 'bg-red-50 text-red-600 font-bold shadow-sm';
-                case 'fees':      return 'bg-orange-50 text-orange-600 font-bold shadow-sm';
-                case 'events':    return 'bg-sky-50 text-sky-600 font-bold shadow-sm';
-                case 'timetable': return 'bg-sky-50 text-sky-600 font-bold shadow-sm';
-                default:          return 'bg-gray-100 text-gray-800 font-bold';
-            }
-        }
-        return 'text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors';
-    };
-
-    const sidebarHTML = `
-    <aside class="w-[260px] bg-white border-r border-gray-200 flex flex-col fixed h-full z-30 shadow-sm text-left font-sans">
+    if (closeMenuOnDesktop) desktopAdminLayout.removeEventListener('change', closeMenuOnDesktop);
+    const navigation = `<nav class="admin-navigation flex-1 px-4 space-y-1.5 overflow-y-auto" aria-label="管理メニュー">
+        ${adminLinks.map(([id, path, icon, label, color]) => {
+            const active = activePage === id;
+            return `<a href="${ADMIN_BASE_PATH}${path}" ${active ? 'aria-current="page"' : ''} class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${active ? `bg-${color}-50 text-${color}-600 font-bold shadow-sm` : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}"><i class="fa-solid fa-${icon} w-6 text-center" aria-hidden="true"></i><span class="ml-3 text-sm font-bold">${label}</span></a>`;
+        }).join('')}
+    </nav>`;
+    const account = `<div class="admin-navigation-account p-6 border-t border-gray-100">
+        <div class="flex items-center gap-3 bg-gray-50 p-3 rounded-2xl border border-gray-100">
+            <div class="w-10 h-10 rounded-full bg-indigo-500 flex items-center justify-center text-white font-bold shadow-inner">${escapeHtml(user.displayName ? user.displayName[0] : 'A')}</div>
+            <div class="flex-1 min-w-0"><p class="text-sm font-bold text-gray-800 truncate text-left">${escapeHtml(user.displayName || 'Admin')}</p></div>
+            <button type="button" onclick="handleSignOut()" aria-label="ログアウト" class="admin-menu-button text-gray-400 hover:text-red-500"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button>
+        </div>
+    </div>`;
+    container.innerHTML = `
+    <aside class="admin-desktop-sidebar w-[260px] bg-white border-r border-gray-200 flex flex-col fixed h-full z-30 shadow-sm text-left font-sans">
         <div class="p-8">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-200"><i class="fa-solid fa-guitar text-xl"></i></div>
                 <div><h1 class="text-xl font-extrabold tracking-tighter leading-none">LMC <span class="text-blue-600">Admin</span></h1></div>
             </div>
         </div>
-        <nav class="flex-1 px-4 space-y-1.5 overflow-y-auto">
-            <p class="text-[10px] font-extrabold text-gray-400 px-4 mb-3 uppercase tracking-widest">Main Menu</p>
-            <a href="${ADMIN_BASE_PATH}/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('dashboard')}"><i class="fa-solid fa-house w-6 text-center"></i><span class="ml-3 text-sm font-bold">ダッシュボード</span></a>
-            <a href="${ADMIN_BASE_PATH}/band/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('bands')}"><i class="fa-solid fa-users-rectangle w-6 text-center"></i><span class="ml-3 text-sm font-bold">バンド管理</span></a>
-            <a href="${ADMIN_BASE_PATH}/cue/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('cuesheets')}"><i class="fa-solid fa-file-invoice w-6 text-center"></i><span class="ml-3 text-sm font-bold">Cueシート</span></a>
-            <a href="${ADMIN_BASE_PATH}/user/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('users')}"><i class="fa-solid fa-user-gear w-6 text-center"></i><span class="ml-3 text-sm font-bold">個人管理</span></a>
-            <a href="${ADMIN_BASE_PATH}/booking/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('reservation')}"><i class="fa-solid fa-calendar-check w-6 text-center"></i><span class="ml-3 text-sm font-bold">予約管理</span></a>
-            <a href="${ADMIN_BASE_PATH}/maintenance/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('maintenance')}"><i class="fa-solid fa-screwdriver-wrench w-6 text-center"></i><span class="ml-3 text-sm font-bold">メンテナンス</span></a>
-            <a href="${ADMIN_BASE_PATH}/expenses/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('fees')}"><i class="fa-solid fa-coins w-6 text-center"></i><span class="ml-3 text-sm font-bold">部費管理</span></a>
-            <a href="${ADMIN_BASE_PATH}/event/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('events')}"><i class="fa-solid fa-bullhorn w-6 text-center"></i><span class="ml-3 text-sm font-bold">イベント管理</span></a>
-            <a href="${ADMIN_BASE_PATH}/timetable/" class="nav-btn w-full flex items-center p-3.5 rounded-2xl ${getActiveClass('timetable')}"><i class="fa-solid fa-list-ol w-6 text-center" aria-hidden="true"></i><span class="ml-3 text-sm font-bold">タイムテーブル</span></a>
-        </nav>
-        <div class="p-6 border-t border-gray-100">
-            <div class="flex items-center gap-3 bg-gray-50 p-3 rounded-2xl border border-gray-100">
-                <div class="w-10 h-10 rounded-full bg-indigo-500 flex items-center justify-center text-white font-bold shadow-inner">${escapeHtml(user.displayName ? user.displayName[0] : 'A')}</div>
-                <div class="flex-1 min-w-0"><p class="text-sm font-bold text-gray-800 truncate text-left">${escapeHtml(user.displayName || 'Admin')}</p></div>
-                <button onclick="handleSignOut()" class="text-gray-400 hover:text-red-500 transition-all"><i class="fa-solid fa-right-from-bracket"></i></button>
-            </div>
+        ${navigation}
+        ${account}
+    </aside>
+    <header class="admin-mobile-bar">
+        <a href="${ADMIN_BASE_PATH}/" class="admin-mobile-brand">LMC <span>Admin</span></a>
+        <button id="admin-menu-open" class="admin-menu-button" type="button" aria-haspopup="dialog" aria-controls="admin-mobile-menu" aria-expanded="false">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i> メニュー
+        </button>
+    </header>
+    <dialog id="admin-mobile-menu" class="admin-mobile-menu" aria-labelledby="admin-menu-title">
+        <div class="admin-menu-header">
+            <h2 id="admin-menu-title">管理メニュー</h2>
+            <form method="dialog"><button type="submit" class="admin-menu-button" aria-label="メニューを閉じる" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
         </div>
-    </aside>`;
-    container.innerHTML = sidebarHTML;
+        ${navigation}
+        ${account}
+    </dialog>`;
+    const toggle = container.querySelector('#admin-menu-open');
+    const menu = container.querySelector('#admin-mobile-menu');
+    toggle.addEventListener('click', () => {
+        menu.showModal();
+        toggle.setAttribute('aria-expanded', 'true');
+    });
+    menu.addEventListener('close', () => toggle.setAttribute('aria-expanded', 'false'));
+    menu.addEventListener('click', event => {
+        if (event.target === menu && event.clientX < menu.getBoundingClientRect().left) menu.close();
+    });
+    closeMenuOnDesktop = event => {
+        if (event.matches && menu.open) menu.close();
+    };
+    desktopAdminLayout.addEventListener('change', closeMenuOnDesktop);
 }
 
 window.handleSignOut = async () => {

@@ -2,17 +2,16 @@
 <html lang="ja">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
     <title>タイムテーブル | LMC Admin</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin-responsive.css?v=1">
     <link rel="stylesheet" href="/css/lmc-loader.css">
     <style>
         .tt-control { min-width:0; min-height:2.5rem; border:1px solid #f3f4f6; border-radius:.75rem; background:#f9fafb; padding:.625rem .75rem; color:#1f2937; font-size:.875rem; font-weight:700; }
-        .tt-sidebar { display:none; }
-        @media (min-width:1024px) { .tt-sidebar { display:block; } }
         .tt-main { height:100vh; height:100dvh; }
         .tt-main [hidden] { display:none; }
         .tt-control:focus-visible, .tt-settings .switch input:focus-visible + .slider { outline:2px solid #0ea5e9; outline-offset:2px; }
@@ -33,14 +32,22 @@
             .tt-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
             .tt-band { grid-column:1/-1; }
         }
+        @media (max-width:639px) {
+            .tt-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .tt-order { grid-column:1/-1; justify-content:flex-end; }
+            .tt-order button { width:44px; }
+        }
+        @media (pointer:coarse) {
+            .tt-grip { display:none; }
+        }
     </style>
 </head>
-<body class="min-h-screen flex overflow-hidden bg-[#f8fafc]">
+<body class="admin-shell min-h-screen flex overflow-hidden bg-[#f8fafc]">
     <div id="initial-loader" class="fixed inset-0 z-[100] bg-white flex flex-col items-center justify-center transition-opacity duration-300" role="status">
         <img class="lmc-wave-loader" src="/assets/lmc-wave-loader.svg" alt="">
         <p class="lmc-loading-label">タイムテーブルを準備中…</p>
     </div>
-    <div id="sidebar-container" class="tt-sidebar"></div>
+    <div id="sidebar-container"></div>
     <main class="tt-main flex-1 min-w-0 lg:ml-[260px] overflow-y-auto relative p-4 sm:p-8">
         <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
             <h1 class="text-xl font-extrabold text-gray-800 tracking-widest">タイムテーブル</h1>
@@ -109,6 +116,6 @@
             <a id="tt-cue-link" class="flex items-center justify-center gap-2 rounded-[22px] bg-sky-600 hover:bg-sky-700 px-4 py-3.5 text-white text-xs font-bold shadow-lg shadow-sky-100 transition-colors" target="_blank" rel="noopener noreferrer"><i class="fa-regular fa-file-lines" aria-hidden="true"></i>Cueシートを開く</a>
         </div>
     </dialog>
-    <script type="module" src="./editor.js?v=2"></script>
+    <script type="module" src="./editor.js?v=3"></script>
 </body>
 </html>

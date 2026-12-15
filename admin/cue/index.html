@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Cue Sheets - LMC Admin</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- 共通CSS -->
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin-responsive.css?v=1">
     <link rel="stylesheet" href="/css/lmc-loader.css">
     <script defer src="/js/lmc-loader-transition.js?v=20261113-1"></script>
     <style>
@@ -18,7 +19,7 @@
         body.loading-failed { display: block !important; }
     </style>
 </head>
-<body id="main-body" class="min-h-screen flex overflow-hidden bg-[#f8fafc]">
+<body id="main-body" class="admin-shell min-h-screen flex overflow-hidden bg-[#f8fafc]">
     <!-- ローディング画面 (真っ白防止) -->
     <div id="initial-loader" class="fixed inset-0 z-[100] bg-white flex flex-col items-center justify-center transition-opacity duration-300" role="status" aria-live="polite">
         <img class="lmc-wave-loader" src="/assets/lmc-wave-loader.svg" alt="">
@@ -41,9 +42,9 @@
         </header>
 
         <!-- ツールバー -->
-        <div class="bg-white rounded-[28px] shadow-sm border border-gray-100 p-6 mb-8">
+        <div class="admin-toolbar bg-white rounded-[28px] shadow-sm border border-gray-100 p-6 mb-8">
             <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-1 items-center gap-3 bg-gray-50 px-5 py-3 rounded-2xl max-w-md focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
+                <div class="admin-search flex flex-1 items-center gap-3 bg-gray-50 px-5 py-3 rounded-2xl max-w-md focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
                     <i class="fa-solid fa-magnifying-glass text-gray-400"></i>
                     <input type="text" id="cue-search-input" placeholder="バンド名で検索..." class="bg-transparent border-none outline-none text-sm w-full font-bold">
                 </div>
@@ -113,7 +114,7 @@
 
     <!-- Logic -->
     <script type="module">
-        import { initAdminPage, app, db, escapeHtml, safeImageUrl } from "/js/admin-common.js?v=20261118-2";
+        import { initAdminPage, app, db, escapeHtml, safeImageUrl } from "/js/admin-common.js?v=20261215-1";
         import { collection, onSnapshot, addDoc, updateDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import {getDownloadURL, getStorage, ref as storageRef, uploadBytes} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
 

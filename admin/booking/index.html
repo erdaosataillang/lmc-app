@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Booking - LMC Admin</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- 共通CSS -->
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/admin-responsive.css?v=1">
     <link rel="stylesheet" href="/css/lmc-loader.css">
     <script defer src="/js/lmc-loader-transition.js?v=20261113-1"></script>
     <style>
@@ -35,18 +36,43 @@
         .booking-calendar-event {
             transform: translateZ(0);
         }
-        @media (max-width: 767px) {
-            .booking-calendar-scroll {
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
+        .booking-day-button,
+        .booking-mobile-calendar,
+        .booking-selected-day { display: none; }
+        @media (max-width: 1023px) {
+            .booking-calendar-day {
+                min-height: 0;
+                padding: 0;
             }
-            .booking-calendar-inner {
-                min-width: 760px;
+            .booking-calendar-day .booking-desktop-calendar { display: none; }
+            .booking-calendar-day .booking-mobile-calendar { display: grid; }
+            .booking-calendar-day .booking-day-button {
+                width: 100%;
+                min-height: 48px;
+                place-content: center;
+                justify-items: center;
+                gap: 1px;
             }
+            .booking-day-button[aria-pressed="true"] {
+                background: #dbeafe;
+                color: #1e40af;
+                box-shadow: inset 0 0 0 2px #93c5fd;
+            }
+            .booking-day-count {
+                min-height: 1rem;
+                font-size: .625rem;
+                line-height: 1rem;
+                color: #475569;
+            }
+            .booking-selected-day { display: block; }
+            .booking-actions { width: 100%; }
+            .booking-month-nav { width: 100%; }
+            #booking-month-label { min-width: 0; flex: 1; white-space: nowrap; }
+            .booking-month-nav button { flex: none; min-width: 44px; }
         }
     </style>
 </head>
-<body id="main-body" class="min-h-screen flex overflow-hidden bg-[#f8fafc]">
+<body id="main-body" class="admin-shell min-h-screen flex overflow-hidden bg-[#f8fafc]">
     <!-- ローディング画面 (真っ白防止) -->
     <div id="initial-loader" class="fixed inset-0 z-[100] bg-white flex flex-col items-center justify-center transition-opacity duration-300" role="status" aria-live="polite">
         <img class="lmc-wave-loader" src="/assets/lmc-wave-loader.svg" alt="">
@@ -72,8 +98,8 @@
             <!-- 左側: 予約リスト -->
             <div class="lg:col-span-3 space-y-6">
                 <!-- 月移動ツールバー -->
-                <div class="bg-white rounded-[28px] shadow-sm border border-gray-100 p-5 flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex items-center gap-2">
+                <div class="admin-toolbar bg-white rounded-[28px] shadow-sm border border-gray-100 p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div class="booking-month-nav flex items-center gap-2">
                         <button type="button" onclick="window.changeBookingMonth(-1)" aria-label="前の月" class="w-10 h-10 rounded-xl bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors">
                             <i class="fa-solid fa-chevron-left"></i>
                         </button>
@@ -83,7 +109,7 @@
                         </button>
                         <button type="button" onclick="window.goToBookingToday()" class="ml-1 px-4 h-10 rounded-xl border border-gray-200 text-[11px] font-extrabold text-gray-600 hover:bg-gray-50 transition-colors">今日</button>
                     </div>
-                    <div class="flex gap-3 items-center">
+                    <div class="booking-actions flex gap-3 items-center">
                         <span id="booking-month-count" class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 text-[10px] font-extrabold text-gray-400">
                             <i class="fa-solid fa-calendar-days"></i><span>0件</span>
                         </span>
@@ -94,8 +120,8 @@
                 </div>
 
                 <!-- 月間予約カレンダー -->
-                <div class="bg-white rounded-[28px] shadow-sm border border-gray-100 overflow-hidden booking-calendar-scroll">
-                    <div class="booking-calendar-inner">
+                <div class="bg-white rounded-[20px] shadow-sm border border-gray-100 overflow-hidden">
+                    <div>
                         <div class="booking-calendar-grid border-b border-gray-100 bg-gray-50/70 text-center text-[10px] font-extrabold text-gray-400">
                             <div class="py-4 text-red-400">日</div>
                             <div class="py-4">月</div>
@@ -115,6 +141,13 @@
                         </div>
                     </div>
                 </div>
+                <section id="booking-selected-day" class="booking-selected-day hidden bg-white rounded-[20px] shadow-sm border border-gray-100 p-4" aria-labelledby="booking-day-title">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 id="booking-day-title" class="font-bold text-gray-800"></h3>
+                        <button id="booking-add-on-day" type="button" class="rounded-xl bg-blue-50 px-3 text-sm font-bold text-blue-700"><i class="fa-solid fa-plus" aria-hidden="true"></i> この日に追加</button>
+                    </div>
+                    <div id="booking-day-reservations" class="space-y-2" aria-live="polite"></div>
+                </section>
             </div>
 
             <!-- 右側: システム設定 -->
@@ -166,13 +199,13 @@
     <!-- 新規予約/編集モーダル -->
     <div id="add-booking-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
         <div onclick="event.stopPropagation()" class="bg-white w-full max-w-md rounded-[32px] shadow-2xl overflow-hidden relative animate-in zoom-in duration-200 flex flex-col p-8">
-            <button onclick="window.closeAddBookingModal()" class="absolute top-4 right-4 w-10 h-10 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-500 shadow-sm"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="window.closeAddBookingModal()" aria-label="予約フォームを閉じる" class="absolute top-4 right-4 w-11 h-11 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-500 shadow-sm"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
             <h3 id="booking-modal-title" class="text-xl font-black text-gray-800 mb-6">新規予約の登録</h3>
             
             <div class="space-y-6 custom-scroll overflow-y-auto max-h-[80vh] pr-1">
                 <!-- バンド選択 -->
                 <div class="space-y-2 relative">
-                    <label class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block ml-1">予約バンド</label>
+                    <label for="band-selector-input" class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest block ml-1">予約バンド</label>
                     <div class="relative">
                         <input type="text" id="band-selector-input" autocomplete="off" placeholder="バンドを検索..." class="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-blue-100 transition-all">
                         <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-gray-300 pointer-events-none"></i>
@@ -183,13 +216,13 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
+                <div class="admin-field-grid grid grid-cols-2 gap-4">
                     <div class="space-y-2">
-                        <label class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block ml-1">日付</label>
+                        <label for="booking-date" class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest block ml-1">日付</label>
                         <input type="date" id="booking-date" class="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none">
                     </div>
                     <div class="space-y-2">
-                        <label class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block ml-1">ステータス</label>
+                        <label for="booking-status" class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest block ml-1">ステータス</label>
                         <select id="booking-status" class="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none appearance-none">
                             <option value="pending">承認待ち</option>
                             <option value="confirmed">確定済</option>
@@ -197,13 +230,13 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
+                <div class="admin-field-grid grid grid-cols-2 gap-4">
                     <div>
-                        <label class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-2">開始時間</label>
+                        <label for="booking-start-time" class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest block mb-2">開始時間</label>
                         <input type="time" id="booking-start-time" class="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none">
                     </div>
                     <div>
-                        <label class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest block mb-2">終了時間</label>
+                        <label for="booking-end-time" class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest block mb-2">終了時間</label>
                         <input type="time" id="booking-end-time" class="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none">
                     </div>
                 </div>
@@ -236,11 +269,15 @@
 
     <!-- Logic -->
     <script type="module">
-        import { initAdminPage, db, escapeHtml } from "/js/admin-common.js?v=20261118-2";
+        import { initAdminPage, db, escapeHtml } from "/js/admin-common.js?v=20261215-1";
         import { collection, onSnapshot, addDoc, deleteDoc, updateDoc, setDoc, doc, serverTimestamp, Timestamp, query, where, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         let bookingsData = [], bandsData = [];
         let displayedMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+        let selectedBookingDay = localDateKey(new Date());
+        let bookingsByDay = new Map();
+        const dayFormatter = new Intl.DateTimeFormat('ja-JP', {month:'long', day:'numeric', weekday:'short'});
+        const timeFormatter = new Intl.DateTimeFormat('ja-JP', {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
         let unsubscribeBookings = null;
         let bookingsLoading = true;
         let bookingsError = null;
@@ -287,6 +324,51 @@
             return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         }
 
+        function renderSelectedBookingDay() {
+            const [year, month, day] = selectedBookingDay.split('-').map(Number);
+            const date = new Date(year, month - 1, day);
+            const panel = document.getElementById('booking-selected-day');
+            panel.classList.toggle('hidden', bookingsLoading || Boolean(bookingsError));
+            if (panel.classList.contains('hidden')) return;
+            document.getElementById('booking-day-title').textContent = dayFormatter.format(date);
+            const dayBookings = bookingsByDay.get(selectedBookingDay) ?? [];
+            document.getElementById('booking-day-reservations').innerHTML = dayBookings.length ? dayBookings.map(booking => {
+                const start = bookingDate(booking.startTime);
+                const end = bookingDate(booking.endTime);
+                const event = booking.type === 'event';
+                const time = event ? '終日' : [start, end].filter(Boolean).map(value => timeFormatter.format(value)).join('〜');
+                const status = event ? 'イベント' : booking.status === 'confirmed' ? '確定済' : '承認待ち';
+                const title = booking.bandName || (event ? 'イベント' : '名称未設定');
+                return `<button type="button" data-booking-id="${escapeHtml(booking.id)}" class="flex w-full items-center gap-3 rounded-xl border border-gray-200 p-3 text-left">
+                    <span class="min-w-0 flex-1"><span class="block text-xs text-gray-600">${time} ・ ${status}</span><span class="block break-words text-sm font-bold text-gray-800">${escapeHtml(title)}</span></span>
+                    <i class="fa-solid fa-chevron-right shrink-0 text-xs text-gray-500" aria-hidden="true"></i>
+                </button>`;
+            }).join('') : '<p class="px-1 py-3 text-sm text-gray-500">この日の予約はありません。</p>';
+        }
+
+        document.getElementById('booking-add-on-day').addEventListener('click', () => window.openAddBookingModal(selectedBookingDay));
+        document.getElementById('booking-day-reservations').addEventListener('click', event => {
+            const booking = event.target.closest('[data-booking-id]');
+            if (booking) window.openEditBookingModal(booking.dataset.bookingId);
+        });
+        document.getElementById('booking-calendar-grid').addEventListener('click', event => {
+            const dayButton = event.target.closest('[data-booking-day]');
+            if (dayButton) {
+                const previous = document.querySelector('.booking-day-button[aria-pressed="true"]');
+                previous?.setAttribute('aria-pressed', 'false');
+                selectedBookingDay = dayButton.dataset.bookingDay;
+                dayButton.setAttribute('aria-pressed', 'true');
+                renderSelectedBookingDay();
+                return;
+            }
+            const existing = event.target.closest('[data-booking-id]');
+            if (existing) window.openEditBookingModal(existing.dataset.bookingId);
+            else {
+                const cell = event.target.closest('[data-calendar-date]');
+                if (cell && window.matchMedia('(min-width: 1024px)').matches) window.openAddBookingModal(cell.dataset.calendarDate);
+            }
+        });
+
         function subscribeToDisplayedMonth() {
             if (unsubscribeBookings) {
                 unsubscribeBookings();
@@ -330,15 +412,17 @@
             count.textContent = bookingsLoading ? '読込中' : `${bookingsData.length}件`;
 
             if (bookingsLoading) {
+                renderSelectedBookingDay();
                 container.innerHTML = `<div class="col-span-7 py-20 text-center text-gray-400"><div class="lmc-loading-state" role="status"><img class="lmc-wave-loader lmc-wave-loader--small" src="/assets/lmc-wave-loader.svg" alt=""><span>この月の予約を読み込み中...</span></div></div>`;
                 return;
             }
             if (bookingsError) {
+                renderSelectedBookingDay();
                 container.innerHTML = `<div class="col-span-7 py-20 text-center"><i class="fa-solid fa-circle-exclamation text-red-400 text-xl mb-3"></i><p class="text-sm font-bold text-gray-600">予約を読み込めませんでした</p><button type="button" onclick="window.reloadBookingMonth()" class="mt-4 px-4 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold">再読み込み</button></div>`;
                 return;
             }
 
-            const bookingsByDay = new Map();
+            bookingsByDay = new Map();
             for (const booking of bookingsData) {
                 const start = bookingDate(booking.startTime);
                 if (!start) continue;
@@ -380,36 +464,29 @@
                 const remainder = dayBookings.length - visibleBookings.length;
 
                 cells.push(`
-                    <div role="button" tabindex="0" data-calendar-date="${key}" aria-label="${date.getMonth() + 1}月${date.getDate()}日に予約を追加" class="booking-calendar-day ${inMonth ? '' : 'is-outside'} ${key === todayKey ? 'is-today' : ''} border-b border-r border-gray-100 p-2 text-left align-top hover:bg-blue-50/60 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-300 transition-colors cursor-pointer">
-                        <span class="booking-calendar-date inline-flex w-7 h-7 items-center justify-center rounded-full text-xs font-extrabold ${weekdayColor} ${key === todayKey ? 'bg-blue-600 !text-white' : ''}">${date.getDate()}</span>
-                        <span class="mt-1.5 flex flex-col gap-1">${events}${remainder > 0 ? `<span class="px-2 text-[9px] font-bold text-gray-400">ほか${remainder}件</span>` : ''}</span>
+                    <div data-calendar-date="${key}" class="booking-calendar-day ${inMonth ? '' : 'is-outside'} ${key === todayKey ? 'is-today' : ''} border-b border-r border-gray-100 p-2 text-left align-top hover:bg-blue-50/60 transition-colors cursor-pointer">
+                        <div class="booking-desktop-calendar">
+                            <button type="button" aria-label="${date.getMonth() + 1}月${date.getDate()}日に予約を追加" class="booking-calendar-date inline-flex w-7 h-7 items-center justify-center rounded-full text-xs font-extrabold ${weekdayColor} ${key === todayKey ? 'bg-blue-600 !text-white' : ''}">${date.getDate()}</button>
+                            <div class="mt-1.5 flex flex-col gap-1">${events}${remainder > 0 ? `<span class="px-2 text-[9px] font-bold text-gray-400">ほか${remainder}件</span>` : ''}</div>
+                        </div>
+                        ${inMonth ? `<button type="button" data-booking-day="${key}" aria-label="${date.getMonth() + 1}月${date.getDate()}日・予約${dayBookings.length}件" aria-pressed="${key === selectedBookingDay}" ${key === todayKey ? 'aria-current="date"' : ''} class="booking-day-button booking-mobile-calendar text-sm font-bold ${weekdayColor}">
+                            <span>${date.getDate()}</span><span class="booking-day-count" aria-hidden="true">${dayBookings.length || ''}</span>
+                        </button>` : `<span class="booking-mobile-calendar booking-day-button text-xs text-gray-400" aria-hidden="true">${date.getDate()}</span>`}
                     </div>`);
             }
             container.innerHTML = cells.join('');
-            container.querySelectorAll('[data-booking-id]').forEach(button => {
-                button.addEventListener('click', event => {
-                    event.stopPropagation();
-                    window.openEditBookingModal(button.dataset.bookingId);
-                });
-            });
-            container.querySelectorAll('[data-calendar-date]').forEach(cell => {
-                const openNewBooking = () => window.openAddBookingModal(cell.dataset.calendarDate);
-                cell.addEventListener('click', openNewBooking);
-                cell.addEventListener('keydown', event => {
-                    if (event.target !== cell || !['Enter', ' '].includes(event.key)) return;
-                    event.preventDefault();
-                    openNewBooking();
-                });
-            });
+            renderSelectedBookingDay();
         }
 
         window.changeBookingMonth = offset => {
             displayedMonth = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() + offset, 1);
+            selectedBookingDay = localDateKey(displayedMonth);
             subscribeToDisplayedMonth();
         };
         window.goToBookingToday = () => {
             const today = new Date();
             displayedMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+            selectedBookingDay = localDateKey(today);
             subscribeToDisplayedMonth();
         };
         window.reloadBookingMonth = () => subscribeToDisplayedMonth();
