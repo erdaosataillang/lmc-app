@@ -17,7 +17,7 @@ test('denied access and invalid app parameters never navigate or silently fall b
  for(const [status,message] of [[403,'application_access_denied'],[400,'invalid_authorization_request']]){let calls=0;const s=await boot(async()=>{calls++;throw Object.assign(Error(message),{status});});assert.equal(calls,1);assert.equal(s.replaced.length,0);assert.equal(s.elements.get('#passkey').hidden,true);assert(!s.classes.has('is-checking'));}
 });
 test('direct account visit still displays the verified profile without app authorization',async()=>{
- const calls=[];const s=await boot(async path=>{calls.push(path);return {uid:'test',name:'利用者'};},'');assert.deepEqual(calls,['session','passkeys/register/options']);assert.equal(s.elements.get('#title').textContent,'利用者');assert.equal(s.replaced.length,0);
+ const calls=[];const s=await boot(async path=>{calls.push(path);return {uid:'test',name:'利用者'};},'');assert.deepEqual(calls,['session','google/link','passkeys/register/options']);assert.equal(s.elements.get('#title').textContent,'利用者');assert.equal(s.replaced.length,0);
 });
 test('database verification always presents a passkey prompt instead of reusing the session',async()=>{
  const calls=[];const s=await boot(async path=>{calls.push(path);return {name:'データベースの本人確認'};},'?client_id=file-database&redirect_uri=https%3A%2F%2Ffile.urakatabu.com%2F%3Fdatabase_auth%3D1');assert.equal(calls.length,2);assert(calls[0].startsWith('authorize?'));assert.equal(calls[1],'passkeys/login/options');assert.equal(s.replaced.length,0);assert.equal(s.elements.get('#line').hidden,true);assert.equal(s.elements.get('#passkey').hidden,false);assert.equal(s.elements.get('#passkey').textContent,'パスキーで本人確認');

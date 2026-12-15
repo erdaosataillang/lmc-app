@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>裏方アカウント</title>
-  <link rel="stylesheet" href="/assets/account.css">
-  <script type="module" src="/assets/account.js"></script>
+  <link rel="stylesheet" href="/assets/account.css?v=google-1">
+  <script type="module" src="/assets/account.js?v=google-1"></script>
 </head>
 <body class="is-checking">
   <main class="card">
@@ -17,6 +17,7 @@
       <a id="line" href="/line.html" hidden>初めての方・パスキーが使えない方</a>
       <button id="authorize" hidden>アプリに進む</button>
       <button id="register" hidden>パスキーを追加</button>
+      <button class="secondary" id="google-login" hidden>Googleでログイン</button><section id="google-settings" hidden><h2>Googleアカウント連携</h2><p id="google-state"></p><button class="secondary" id="google-link">Googleアカウントを連携</button><button class="secondary" id="google-unlink" hidden>連携を解除</button></section>
       <button class="secondary" id="logout" hidden>ログアウト</button>
     </div>
     <p class="status" id="status" role="status">ログイン状態を確認しています…</p>

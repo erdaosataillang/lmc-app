@@ -7,6 +7,8 @@ const {defineSecret} = require("firebase-functions/params");
 const {authorizationRequest, allowsClient} = require("./account-clients");
 const {onRequest} = require("firebase-functions/v2/https");
 
+const {googleRoutes}=require("./account-google");
+
 const origin = "https://account.urakatabu.com";
 const lineChannelId = "2008162165";
 const ticketSecret = defineSecret("ACCOUNT_PASSKEY_TICKET_KEY");
@@ -83,12 +85,12 @@ function makeAccountApi({db, auth, key = () => ticketSecret.value(), lineFetch =
     response.set("Set-Cookie", `__session=${token}; Max-Age=${age}; Path=/; Secure; HttpOnly; SameSite=Lax`);
   }
 
-  async function createSession(response, uid, method) {
+  async function createSession(response, uid, method,extra={}) {
     const user = await auth.getUser(uid);
     requireValue(!user.disabled, 403, "account_unavailable");
     const token = random();
     await record("Sessions", digest(token)).create({
-      uid, method, createdAt: Timestamp.now(), expiresAt: expiry(sessionAge * 1000),
+      uid, method,...extra, createdAt: Timestamp.now(), expiresAt: expiry(sessionAge * 1000),
     });
     setCookie(response, token, sessionAge);
   }
@@ -98,6 +100,10 @@ function makeAccountApi({db, auth, key = () => ticketSecret.value(), lineFetch =
     requireValue(data?.expiresAt?.toMillis() > Date.now(), 401, "login_required");
     const [user, account] = await Promise.all([auth.getUser(data.uid), withProfile ? profile(data.uid) : undefined]);
     requireValue(!user.disabled && Date.parse(user.tokensValidAfterTime) < data.createdAt.toMillis(), 401, "login_required");
+    if(data.method==="google"){
+      const link=(await record("GoogleLinks",data.googleKey||"invalid").get()).data();
+      requireValue(link?.uid===data.uid&&link.version===data.googleLinkVersion,401,"login_required");
+    }
     return {...data, account};
   }
 
@@ -116,6 +122,7 @@ function makeAccountApi({db, auth, key = () => ticketSecret.value(), lineFetch =
   }
 
   const routes = {
+    ...googleRoutes({db,auth,record,session,profile,createSession,requireValue,digest,random,Timestamp}),
     async "GET /api/v1/session"(req) {
       return (await session(req, true)).account;
     },

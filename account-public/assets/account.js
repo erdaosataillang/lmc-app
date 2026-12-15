@@ -9,6 +9,7 @@ const authorize = document.querySelector("#authorize");
 const register = document.querySelector("#register");
 const logout = document.querySelector("#logout");
 let helper;
+let currentProfile=null,googlePending=false;
 let prepared;
 let preparing;
 let application;
@@ -18,6 +19,10 @@ const verifyingDatabase = query.get("client_id") === "file-database";
 
 
 function show(profile) {
+  currentProfile=profile;
+  document.querySelector("#google-login").hidden=Boolean(profile)||verifyingDatabase;
+  document.querySelector("#google-settings").hidden=!profile||linking;
+  if(profile&&!linking)refreshGoogleLink();
   document.body.classList.remove("is-checking");
   title.textContent = profile?.name || (profile ? "アカウント" : "ログイン");
   intro.textContent = profile ? "裏方アカウントにログインしています。" : "パスキーでログインできます。";
@@ -52,7 +57,14 @@ function webauthn() {
 function showError(error) {
   const messages = {
     application_access_denied: "このアカウントでは、連携先のアプリを利用できません。",
-    recent_login_required: "もう一度ログインしてからパスキーを追加してください。",
+    recent_login_required: "もう一度ログインしてから操作してください。",
+    google_not_linked:"このGoogleアカウントは未連携です。先にLINEまたはパスキーでログインして連携してください。",
+    google_already_linked:"このGoogleアカウントは別の裏方アカウントに連携されています。",
+    google_unlink_first:"登録済みのGoogleアカウントの連携を解除してから操作してください。",
+    invalid_google_token:"Googleの本人確認が期限切れです。もう一度お試しください。",
+    "auth/popup-blocked":"ポップアップがブロックされました。このサイトのポップアップを許可してください。",
+    "auth/popup-closed-by-user":"Google認証を中止しました。",
+    "auth/unauthorized-domain":"この接続元ではGoogle認証を利用できません。",
     passkey_unavailable: "パスキーの準備ができませんでした。再読み込みしてお試しください。",
     passkey_timeout: "認証画面が開かないか、時間切れになりました。アプリ内ブラウザの場合はChromeまたはSafariで元のアプリを開き直してください。",
     NotAllowedError: "パスキー認証が中断されたか、利用できませんでした。画面が出ない場合はChromeまたはSafariで元のアプリを開き直してください。未登録の場合は先にLINEでログインし、パスキーを追加してください。",
@@ -64,6 +76,60 @@ function showError(error) {
   status.textContent = messages[error.message] || messages[error.name] || (error.name === "TimeoutError" ? "サーバーへの接続が時間切れになりました。もう一度お試しください。" : "操作を完了できませんでした。もう一度お試しください。");
 }
 
+let googleSdk,googleReady;
+async function loadGoogle(){
+ googleSdk??=Promise.all([
+  import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
+  import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
+ ]).then(async([app,sdk])=>{
+  const firebase=app.initializeApp({apiKey:"AIzaSyAWtITnn5uMOPBgOY0Bd7Rt5IN1ry8XoJI",authDomain:"urakata-app.firebaseapp.com",projectId:"urakata-app",appId:"1:407777765696:web:045c2d94729022b4eab2a5"},"account-google");
+  const auth=sdk.getAuth(firebase);
+  await sdk.setPersistence(auth,sdk.inMemoryPersistence);
+  googleReady={auth,sdk};return googleReady;
+ }).catch(error=>{googleSdk=null;throw error;});
+ return googleSdk;
+}
+async function refreshGoogleLink(){
+ try{
+  const result=await accountRequest("google/link");
+  if(!currentProfile)return;
+  document.querySelector("#google-state").textContent=result.linked?result.email:"Googleアカウントは未連携です。";
+  document.querySelector("#google-link").hidden=result.linked;
+  document.querySelector("#google-unlink").hidden=!result.linked;
+ }catch(error){showError(error);}
+}
+async function googleAction(action){
+ if(googlePending||document.body.classList.contains("is-busy"))return;
+ googlePending=true;
+ const buttons=["google-login","google-link","google-unlink"].map(id=>document.getElementById(id));
+ buttons.forEach(button=>{button.disabled=true;});
+ let temporaryAuth;
+ try{
+  if(!googleReady){await loadGoogle();status.textContent="Google認証の準備ができました。もう一度ボタンを押してください。";return;}
+  const {auth,sdk}=googleReady;temporaryAuth=auth;
+  const provider=new sdk.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  const result=await sdk.signInWithPopup(auth,provider);
+  const idToken=await result.user.getIdToken();
+  const response=await accountRequest(action==="link"?"google/link":"google/sign-in",{idToken});
+  if(action==="link"){await refreshGoogleLink();status.textContent="Googleアカウントを連携しました。";}
+  else if(linking)await continueToApp();
+  else show(response);
+ }catch(error){showError(Object.assign(error,{message:error.code||error.message}));}
+ finally{
+  if(temporaryAuth)try{const {sdk}=await loadGoogle();await sdk.signOut(temporaryAuth);}catch{}
+  googlePending=false;buttons.forEach(button=>{button.disabled=false;});
+ }
+}
+document.querySelector("#google-login").onclick=()=>googleAction("login");
+document.querySelector("#google-link").onclick=()=>googleAction("link");
+document.querySelector("#google-unlink").onclick=()=>perform(async()=>{
+ if(!confirm("Googleアカウントの連携を解除しますか？"))return;
+ await accountRequest("google/unlink",{});
+ status.textContent="Googleアカウントの連携を解除しました。";
+ try{show(await accountRequest("session"));}catch{show(null);}
+});
+if(location.origin==="https://account.urakatabu.com")loadGoogle().catch(()=>{});
 async function preparePasskey(kind) {
   if (preparing) return preparing;
   preparing = Promise.all([webauthn(), accountRequest(`passkeys/${kind}/options`, {})]).then(([browser, data]) => {
@@ -73,6 +139,7 @@ async function preparePasskey(kind) {
 }
 
 async function perform(action) {
+  if(googlePending)return;
   document.body.classList.add("is-busy");
   for (const control of [passkey, authorize, register, logout]) control.disabled = true;
   status.textContent = "確認しています…";
@@ -136,6 +203,7 @@ logout.onclick = () => perform(async () => {
 if (location.origin !== "https://account.urakatabu.com") {
   show(null);
   passkey.disabled = true;
+  document.querySelector("#google-login").disabled=true;
   status.textContent = "プレビューです。ログインは account.urakatabu.com で利用できます。";
  } else {
   async function initialize() {

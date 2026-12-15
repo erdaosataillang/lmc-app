@@ -34,3 +34,8 @@ a:hover, .secondary:hover { background: #eef4ff; }
 
 .card {border:0;box-shadow:0 2px 12px #1f293708;border-radius:28px;position:relative;overflow:hidden;min-height:300px;transition:box-shadow .2s;}
 .account-progress{display:none;height:4px;background:#e8eef8;border-radius:4px;overflow:hidden;margin:30px 0 6px}.account-progress i{display:block;width:35%;height:100%;background:#0b57d0;border-radius:inherit;animation:account-scan 1.35s cubic-bezier(.4,0,.2,1) infinite}.is-checking .account-progress,.is-busy .account-progress{display:block}.is-checking .actions{display:none}.is-checking .status{color:#747775;font-size:13px}.is-busy button{transition:opacity .2s}.actions:not(:empty){animation:appear .2s ease-out}.is-checking .mark{animation:mark-breathe 1.8s ease-in-out infinite}button,a{transition:background-color .15s,box-shadow .15s}button:active:not(:disabled){transform:translateY(1px)}@keyframes account-scan{0%{transform:translateX(-105%)}100%{transform:translateX(390%)}}@keyframes mark-breathe{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.account-progress i,.is-checking .mark,.actions{animation:none}.account-progress i{width:100%;opacity:.5}button,a,.card{transition:none}}
+
+#google-settings { border-top:1px solid #e1e5ec; margin-top:12px; padding-top:18px; }
+#google-settings h2 { font-size:15px; margin:0 0 8px; }
+#google-state { overflow-wrap:anywhere; font-size:13px; color:#626a76; }
+#google-settings button { width:100%; }
