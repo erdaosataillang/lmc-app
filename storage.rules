@@ -12,9 +12,9 @@ service firebase.storage {
     }
     // The granting role is issued by the server, and must still be present now.
     function containsRole(value, role) {
-      return (value is string && value.lower().split("[\\s,]+").hasAny([role.lower()])) ||
-        (value is list && value.join(",").lower().split("[\\s,]+").hasAny([role.lower()])) ||
-        (value is map && value.get(role, false) in [true, "true"]);
+      return value is string ? value.lower().split("[\\s,]+").hasAny([role.lower()]) :
+        value is list ? value.join(",").lower().split("[\\s,]+").hasAny([role.lower()]) :
+        value is map ? value.get(role, false) in [true, "true"] : false;
     }
     function hasCurrentAdminRole() {
       let role = request.auth.token.get("adminRole", "");
