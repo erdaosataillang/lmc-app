@@ -115,18 +115,27 @@ service cloud.firestore {
     }
 
     match /cuesheets/{cueSheetId} {
-      allow read: if isRegisteredLineUser();
+      allow get: if isRegisteredLineUser() && resource == null;
+      allow read: if isAdmin() || isBandMember(resource.data.bandId);
       allow create: if isAdmin() ||
         (request.resource.data.bandId is string && isBandMember(request.resource.data.bandId));
-      allow update, delete: if isAdmin() ||
-        (resource.data.bandId is string && isBandMember(resource.data.bandId));
+      allow update: if isAdmin() ||
+        (isBandMember(resource.data.bandId) &&
+          request.resource.data.bandId == resource.data.bandId &&
+          request.resource.data.get("eventId", null) == resource.data.get("eventId", null));
+      allow delete: if isAdmin() || isBandMember(resource.data.bandId);
     }
 
     match /cuesheets/{cueSheetId}/revisions/{revisionId} {
-      allow read: if isRegisteredLineUser();
-      allow create: if isAdmin() ||
-        (request.resource.data.bandId is string && isBandMember(request.resource.data.bandId));
-      // 提出履歴は監査用に不変とし、クライアントからの更新・削除を許可しない。
+      function parentCue() {
+        return getAfter(/databases/$(database)/documents/cuesheets/$(cueSheetId)).data;
+      }
+      allow read: if isAdmin() ||
+        isBandMember(get(/databases/$(database)/documents/cuesheets/$(cueSheetId)).data.bandId);
+      allow create: if (isAdmin() || isBandMember(parentCue().bandId)) &&
+        request.resource.data.bandId == parentCue().bandId &&
+        request.resource.data.cueSheetId == cueSheetId &&
+        (!("savedBy" in request.resource.data) || request.resource.data.savedBy == request.auth.uid);
       allow update, delete: if false;
     }
 

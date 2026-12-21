@@ -45,3 +45,25 @@ test("バンド名はサーバーで取得し所属外とアーカイブを拒�
 test("主催者だけが募集を削除しリンク・回答・カレンダーから除外",async()=>{for(const mode of ['availability','shift']){const h=harness();Object.assign(h.store.get(`schedulePolls/${id}`),{mode,confirmedSlot:{date:'2099-01-01',start:'10:00',end:'11:00'}});h.store.get(`schedulePolls/${id}`).ownerId='other';assert.equal((await h.call(`/polls/${id}`,'PATCH',{deleted:true})).status,403);h.store.get(`schedulePolls/${id}`).ownerId=uid;assert.equal((await h.call(`/polls/${id}`,'PATCH',{deleted:true})).status,200);assert.equal(h.store.get(`schedulePolls/${id}`).deleted,true);assert.equal((await h.call('/bootstrap','GET')).body.polls.length,0);assert.equal((await h.call(`/polls/${id}`,'GET')).status,404);assert.equal((await h.call(`/polls/${id}/answers`,'POST',{choices:{s1:'yes'}})).status,404);assert.equal((await h.call('/calendar/2099-01-01/2099-01-01','GET')).body.entries.length,0);}});
 
 test("一覧は自分・回答済み・所属バンドのみ返し個人のアーカイブを復元できる",async()=>{const h=harness(),bandPoll='B'.repeat(20),answered='A'.repeat(20),privatePoll='Z'.repeat(20);for(const pid of [bandPoll,answered,privatePoll])h.store.set('schedulePolls/'+pid,{title:pid,ownerId:'other',dateTo:'2099-01-01',mode:'availability'});h.store.get('schedulePolls/'+bandPoll).bandId='joined';h.store.set('bands/joined',{name:'所属バンド',memberIds:[uid]});h.store.set(`schedulePolls/${answered}/answers/${uid}`,{choices:{}});let b=(await h.call('/bootstrap','GET')).body;assert.ok(b.polls.some(p=>p.id===bandPoll&&!p.answered));assert.ok(b.polls.some(p=>p.id===answered&&p.answered));assert.ok(!b.polls.some(p=>p.id===privatePoll));assert.equal((await h.call('/polls/'+bandPoll,'PATCH',{archived:true})).status,200);b=(await h.call('/bootstrap','GET')).body;assert.equal(b.polls.find(p=>p.id===bandPoll).archived,true);assert.ok(!(await h.call('/schedule-status','GET')).body.pending.some(p=>p.id===bandPoll));assert.equal((await h.call('/polls/'+bandPoll,'PATCH',{archived:false})).status,200);assert.ok((await h.call('/schedule-status','GET')).body.pending.some(p=>p.id===bandPoll));assert.equal((await h.call('/polls/'+privatePoll,'PATCH',{archived:true})).status,403);assert.equal(h.store.get('schedulePolls/'+bandPoll).archived,undefined);});
+
+test("所属外のバンド募集を開いたり回答したりできない",async()=>{
+ const h=harness(),path=`/polls/${id}`,poll=`schedulePolls/${id}`;
+ Object.assign(h.store.get(poll),{ownerId:"organizer",bandId:"band-a"});
+ h.store.set("bands/band-a",{memberIds:["someone-else"]});
+ assert.equal((await h.call(path,"GET")).status,403);
+ assert.equal((await h.call(path+"/answers","POST",{choices:{s1:"yes"}})).status,403);
+ h.store.get("bands/band-a").memberIds.push(uid);
+ assert.equal((await h.call(path,"GET")).status,200);
+ assert.equal((await h.call(path+"/answers","POST",{choices:{s1:"yes"}})).status,200);
+});
+
+test("バンド指定のない募集は参加者本人の回答だけを返す",async()=>{
+ const h=harness(),path=`/polls/${id}`,poll=`schedulePolls/${id}`;
+ h.store.get(poll).ownerId="organizer";
+ h.store.set(poll+"/answers/other",{name:"Other",choices:{s1:"no"}});
+ assert.equal((await h.call(path,"GET")).body.answers.length,0);
+ assert.equal((await h.call(path+"/answers","POST",{choices:{s1:"yes"}})).status,200);
+ assert.deepEqual(Array.from((await h.call(path,"GET")).body.answers,row=>row.uid),[uid]);
+ h.store.get(poll).ownerId=uid;
+ assert.equal((await h.call(path,"GET")).body.answers.length,2);
+});

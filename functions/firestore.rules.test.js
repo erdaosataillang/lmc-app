@@ -95,3 +95,16 @@ test("未登録LINEユーザーは安全な初期プロフィールだけ作成�
   await environment.clearFirestore();
   await assertFails(setDoc(doc(db, "users", "new-user"), {...safe, role: "admin"}));
 });
+
+test("Cueシートは所属メンバーと管理者だけが読み、所属やイベントの識別子を固定する", async () => {
+  const owner = userDb("other");
+  const id = "band-a_event-a";
+  const sheet = doc(owner, "cuesheets", id);
+  await assertSucceeds(getDoc(sheet));
+  await assertSucceeds(setDoc(sheet, {bandId: "band-a", eventId: "event-a", bandName: "A"}));
+  await assertSucceeds(getDoc(sheet));
+  await assertSucceeds(updateDoc(sheet, {bandName: "A2"}));
+  await assertFails(getDoc(doc(userDb(), "cuesheets", id)));
+  await assertFails(updateDoc(sheet, {eventId: "event-b"}));
+  await assertSucceeds(getDoc(doc(userDb("admin", {admin: true}), "cuesheets", id)));
+});

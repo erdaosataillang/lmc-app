@@ -22,7 +22,8 @@ service firebase.storage {
         firestore.get(/databases/(default)/documents/bands/$(bandId)).data.memberIds.hasAny([request.auth.uid]));
     }
     match /cue-files/{bandId}/{fileName} {
-      allow read: if isRegisteredLineUser();
+      allow read: if isAdmin() || (isRegisteredLineUser() &&
+        firestore.get(/databases/(default)/documents/bands/$(bandId)).data.memberIds.hasAny([request.auth.uid]));
       allow write: if isAdmin() && request.resource != null && request.resource.size < 10 * 1024 * 1024 &&
         request.resource.contentType.matches('(image/(jpeg|png|webp)|application/pdf)');
     }
