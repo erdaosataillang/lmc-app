@@ -68,7 +68,7 @@ export function initAdminPage(activePageId, callback) {
         void window.LMCAnalytics?.setUser(user, {
             accountType: tokenResult?.claims?.admin === true ? "administrator" : "member"
         }).catch(() => {});
-        if (!user || user.isAnonymous || tokenResult?.claims?.line !== true || tokenResult?.claims?.admin !== true) {
+        if (!user || user.isAnonymous || tokenResult?.claims?.line !== true || tokenResult?.claims?.admin !== true || !tokenResult?.claims?.adminRole) {
             if (window.location.pathname !== `${ADMIN_BASE_PATH}/login.html`) {
                 const redirect = encodeURIComponent(window.location.pathname + window.location.search);
                 window.location.href = `${ADMIN_BASE_PATH}/login.html?redirect=${redirect}`;

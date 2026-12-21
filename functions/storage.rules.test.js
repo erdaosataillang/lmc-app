@@ -5,8 +5,8 @@ const path = require("node:path");
 const test = require("node:test");
 const {after, before, beforeEach} = test;
 const {assertFails, assertSucceeds, initializeTestEnvironment} = require("@firebase/rules-unit-testing");
-const {doc, setDoc} = require("firebase/firestore");
-const {ref, uploadBytes} = require("firebase/storage");
+const {doc, setDoc, updateDoc} = require("firebase/firestore");
+const {ref, uploadBytes, getBytes} = require("firebase/storage");
 
 let environment;
 const projectId = "demo-lmc-security";
@@ -23,6 +23,9 @@ beforeEach(async () => {
   await environment.clearFirestore();
   await environment.clearStorage();
   await environment.withSecurityRulesDisabled(async (context) => {
+    for (const uid of ["member", "outsider", "admin"]) {
+      await setDoc(doc(context.firestore(), "users", uid), {role: uid === "admin" ? "lmc_admin" : "lmc_normal"});
+    }
     await setDoc(doc(context.firestore(), "bands", "band-a"), {creatorId: "member", memberIds: ["member"]});
   });
 });
@@ -52,8 +55,29 @@ test("画像以外と5MB以上のファイルを拒否する", async () => {
 });
 
 test("Cueファイルは管理者だけが画像またはPDFとして保存できる", async () => {
-  const adminStorage = environment.authenticatedContext("admin", {line: true, registered: true, admin: true}).storage();
+  const adminStorage = environment.authenticatedContext("admin", {line: true, registered: true, admin: true, adminRole: "lmc_admin"}).storage();
   await assertSucceeds(uploadBytes(ref(adminStorage, "cue-files/band-a/a.pdf"), jpeg, {contentType: "application/pdf"}));
   await assertFails(uploadBytes(ref(storage("member"), "cue-files/band-a/a.pdf"), jpeg, {contentType: "application/pdf"}));
   await assertFails(uploadBytes(ref(adminStorage, "cue-files/band-a/a.html"), jpeg, {contentType: "text/html"}));
+});
+
+test("停止済みアカウントと降格した管理者の古いトークンを拒否する", async () => {
+  const adminStorage = environment.authenticatedContext("admin", {line: true, registered: true, admin: true, adminRole: "lmc_admin"}).storage();
+  const target = ref(adminStorage, "cue-files/band-a/security.pdf");
+  await assertSucceeds(uploadBytes(target, jpeg, {contentType: "application/pdf"}));
+  await environment.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), "users", "admin"), {role: "lmc_normal"});
+    await updateDoc(doc(context.firestore(), "users", "member"), {disabled: true});
+  });
+  await assertFails(uploadBytes(target, jpeg, {contentType: "application/pdf"}));
+  await assertFails(getBytes(target));
+  await assertFails(uploadBytes(ref(storage("member"), "user-images/member/stopped.jpg"), jpeg, {contentType: "image/jpeg"}));
+});
+
+test("失効時刻以前のセッションによる画像保存を拒否する", async () => {
+  await environment.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(), "users", "member"), {authValidAfter: 100}));
+  const stale = environment.authenticatedContext("member", {line: true, registered: true, auth_time: 100}).storage();
+  const fresh = environment.authenticatedContext("member", {line: true, registered: true, auth_time: 101}).storage();
+  await assertFails(uploadBytes(ref(stale, "user-images/member/stale.jpg"), jpeg, {contentType: "image/jpeg"}));
+  await assertSucceeds(uploadBytes(ref(fresh, "user-images/member/fresh.jpg"), jpeg, {contentType: "image/jpeg"}));
 });

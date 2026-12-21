@@ -27,7 +27,7 @@ test("管理ログインは古い一般権限のセッションを再利用し�
   };
   const adminUser = {
     uid: "line-user",
-    getIdTokenResult: async () => ({claims: {line: true, registered: true, admin: true}}),
+    getIdTokenResult: async () => ({claims: {line: true, registered: true, admin: true, adminRole: "lmc_admin"}}),
   };
   const auth = {currentUser: existingUser, authStateReady: async () => {}};
   const liff = {getIDToken: () => "id-token", getAccessToken: () => "access-token"};
@@ -57,7 +57,7 @@ test("最新の管理者セッションは再認証せずに利用する", async
     isAnonymous: false,
     getIdTokenResult: async forceRefresh => {
       assert.equal(forceRefresh, true);
-      return {claims: {line: true, registered: true, admin: true}};
+      return {claims: {line: true, registered: true, admin: true, adminRole: "lmc_admin"}};
     },
   };
   const auth = {currentUser: user, authStateReady: async () => {}};
@@ -74,12 +74,12 @@ test("管理ログインを強制した場合は既存セッションを使わ�
     isAnonymous: false,
     getIdTokenResult: async () => {
       refreshCalled = true;
-      return {claims: {line: true, registered: true, admin: true}};
+      return {claims: {line: true, registered: true, admin: true, adminRole: "lmc_admin"}};
     },
   };
   const signedInUser = {
     uid: "line-user",
-    getIdTokenResult: async () => ({claims: {line: true, registered: true, admin: true}}),
+    getIdTokenResult: async () => ({claims: {line: true, registered: true, admin: true, adminRole: "lmc_admin"}}),
   };
   const auth = {currentUser: existingUser, authStateReady: async () => {}};
   const originalFetch = global.fetch;

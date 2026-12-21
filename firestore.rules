@@ -2,17 +2,40 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function currentUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isActiveUser() {
+      return currentUser().get("disabled", false) != true &&
+        currentUser().get("active", true) != false &&
+        request.auth.token.get("auth_time", 0) > currentUser().get("authValidAfter", -1);
+    }
+    // The granting role is issued by the server, and must still be present now.
+    function containsRole(value, role) {
+      return (value is string && value.lower().split("[\\s,]+").hasAny([role.lower()])) ||
+        (value is list && value.join(",").lower().split("[\\s,]+").hasAny([role.lower()])) ||
+        (value is map && value.get(role, false) in [true, "true"]);
+    }
+    function hasCurrentAdminRole() {
+      let role = request.auth.token.get("adminRole", "");
+      let normalized = role.lower();
+      return role.size() > 0 &&
+        (normalized in ["admin", "lmc_all", "lmc_admin", "urakata_all"] ||
+          (normalized.matches("lmc_limit_[0-9]{13}") && int(normalized[10:]) > request.time.toMillis())) &&
+        (containsRole(currentUser().get("role", ""), role) || containsRole(currentUser().get("roll", ""), role));
+    }
     function isLineUser() {
       return request.auth != null && request.auth.token.line == true;
     }
     function isRegisteredLineUser() {
-      return isLineUser() && request.auth.token.registered == true;
+      return isLineUser() && request.auth.token.registered == true && isActiveUser();
     }
     function isAdmin() {
-      return isRegisteredLineUser() && request.auth.token.admin == true;
+      return isRegisteredLineUser() && request.auth.token.admin == true && hasCurrentAdminRole();
     }
     function isSelf(userId) {
-      return isLineUser() && userId == request.auth.uid;
+      return isLineUser() && userId == request.auth.uid &&
+        (!exists(/databases/$(database)/documents/users/$(userId)) || isActiveUser());
     }
     function isBandMember(bandId) {
       return isRegisteredLineUser() &&
@@ -51,10 +74,20 @@ service cloud.firestore {
       (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["kana"]) || safeDisplayText(request.resource.data.kana, 120));
     }
 
+    function safeCueId(value) {
+      return value == null || (value is string && value.size() <= 256 && value.matches("[A-Za-z0-9_-]*"));
+    }
+    function safeBandCueIds() {
+      return (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["latestCueSheetId"]) ||
+          safeCueId(request.resource.data.get("latestCueSheetId", null))) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["cueSheetId"]) ||
+          safeCueId(request.resource.data.get("cueSheetId", null)));
+    }
+
     match /users/{userId} {
       allow get: if isAdmin() || isSelf(userId);
       allow list: if isAdmin();
-      allow create: if isAdmin() || (isSelf(userId) && safeNewUser());
+      allow create: if isAdmin() || (isSelf(userId) && request.auth.token.registered != true && safeNewUser());
       allow update: if isAdmin() || (isSelf(userId) && safeSelfUserUpdate());
       allow delete: if isAdmin();
     }
@@ -65,12 +98,13 @@ service cloud.firestore {
 
     match /bands/{bandId} {
       allow read: if isRegisteredLineUser();
-      allow create: if isAdmin() ||
+      allow create: if safeCueId(request.resource.data.get("latestCueSheetId", null)) &&
+        safeCueId(request.resource.data.get("cueSheetId", null)) && (isAdmin() ||
         (isRegisteredLineUser() && request.resource.data.creatorId == request.auth.uid &&
           safeDisplayText(request.resource.data.name, 120) &&
           request.resource.data.memberIds is list && request.resource.data.memberIds.size() == 1 &&
-          request.resource.data.memberIds.hasAny([request.auth.uid]));
-      allow update: if isAdmin() ||
+          request.resource.data.memberIds.hasAny([request.auth.uid])));
+      allow update: if safeBandCueIds() && (isAdmin() ||
         (isBandCreator(bandId) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "name", "icon", "headerImage", "songs", "timelineDescription", "performanceDates",
@@ -105,7 +139,7 @@ service cloud.firestore {
                   resource.data.likes.hasAny([request.auth.uid]) &&
                   !request.resource.data.likes.hasAny([request.auth.uid]))
               ))
-          ));
+          )));
       allow delete: if isAdmin() || isBandCreator(bandId);
     }
 

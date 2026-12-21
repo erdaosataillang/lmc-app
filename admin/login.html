@@ -72,9 +72,9 @@
 
     <!-- Logic -->
     <script type="module">
-        import { auth, LIFF_ID, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261215-1";
+        import { auth, LIFF_ID, ADMIN_BASE_PATH } from "/js/admin-common.js?v=20261221-security-1";
         import { signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { signInFirebaseWithLine } from "/js/line-firebase-auth.js?v=20261031-3";
+        import { signInFirebaseWithLine } from "/js/line-firebase-auth.js?v=20261221-security-1";
 
         let redirecting = false;
         let loginPromise = null;
@@ -132,7 +132,7 @@
             if (user && !user.isAnonymous) {
                 try {
                     const tokenResult = await user.getIdTokenResult();
-                    if (tokenResult.claims.line === true && tokenResult.claims.admin === true) {
+                    if (tokenResult.claims.line === true && tokenResult.claims.admin === true && tokenResult.claims.adminRole) {
                         redirectToAdmin();
                     }
                 } catch (error) {

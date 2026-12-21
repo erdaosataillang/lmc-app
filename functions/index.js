@@ -1,5 +1,7 @@
 "use strict";
 
+const {authorizationClaims, accountEnabled, synchronizeAuthorization} = require("./authorization");
+
 const {initializeApp} = require("firebase-admin/app");
 const {getAuth} = require("firebase-admin/auth");
 const {FieldValue, Timestamp, getFirestore} = require("firebase-admin/firestore");
@@ -67,31 +69,6 @@ function authRateLimited(request) {
     }
   }
   return recent.length > 20;
-}
-
-function roleValues(value) {
-  if (!value) return [];
-  if (typeof value === "string") return value.split(/[\s,]+/).filter(Boolean);
-  if (Array.isArray(value)) return value.flatMap(roleValues);
-  if (typeof value === "object") {
-    return Object.entries(value)
-        .filter(([, enabled]) => enabled === true || enabled === "true")
-        .map(([role]) => role);
-  }
-  return [];
-}
-
-function hasAdminAccess(userData = {}) {
-  const roles = [
-    ...roleValues(userData.role),
-    ...roleValues(userData.roll),
-  ].map((role) => role.toLowerCase());
-  return roles.some((role) => {
-    if (["admin", "lmc_all", "lmc_admin", "urakata_all"].includes(role)) return true;
-    if (!role.startsWith("lmc_limit_")) return false;
-    const expiresAt = Number.parseInt(role.replace("lmc_limit_", ""), 10);
-    return Number.isFinite(expiresAt) && expiresAt > Date.now();
-  });
 }
 
 function eventIncludesDate(eventData, dateKey) {
@@ -346,11 +323,11 @@ exports.createLineFirebaseToken = onRequest({
 
     const userSnapshot = await db.doc(`users/${lineUserId}`).get();
     const userData = userSnapshot.exists ? userSnapshot.data() : {};
-    const customToken = await getAuth().createCustomToken(lineUserId, {
-      line: true,
-      registered: userSnapshot.exists,
-      admin: hasAdminAccess(userData),
-    });
+    if (userSnapshot.exists && !accountEnabled(userData)) {
+      response.status(403).json({error: "account_unavailable"});
+      return;
+    }
+    const customToken = await getAuth().createCustomToken(lineUserId, authorizationClaims(userSnapshot.exists ? userData : null));
     response.status(200).json({customToken});
   } catch (error) {
     logger.error("LINE Firebase authentication failed", {message: error.message});
@@ -374,17 +351,9 @@ exports.syncUserAuthorization = onDocumentWritten({
 }, withDiscordErrorAlert("syncUserAuthorization", async (event) => {
   const before = event.data?.before?.exists ? event.data.before.data() : null;
   const after = event.data?.after?.exists ? event.data.after.data() : null;
-  const beforeState = JSON.stringify({role: before?.role ?? null, roll: before?.roll ?? null});
-  const afterState = JSON.stringify({role: after?.role ?? null, roll: after?.roll ?? null});
-  if (beforeState === afterState && before !== null) return;
   const uid = event.params.userId;
   try {
-    await getAuth().setCustomUserClaims(uid, {
-      line: true,
-      registered: after !== null,
-      admin: after ? hasAdminAccess(after) : false,
-    });
-    await getAuth().revokeRefreshTokens(uid);
+    await synchronizeAuthorization({db, auth: getAuth()}, {uid, before, after});
   } catch (error) {
     if (error.code === "auth/user-not-found") return;
     throw error;

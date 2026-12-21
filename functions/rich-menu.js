@@ -1,5 +1,7 @@
 "use strict";
 
+const {downloadAvatar} = require("./avatar-image");
+
 const fs = require("node:fs");
 const path = require("node:path");
 const {spawn} = require("node:child_process");
@@ -151,12 +153,12 @@ function embeddedFonts() {
 async function avatarDataUrl(url, sharpModule) {
   if (!url) return "";
   try {
-    const response = await fetch(url, {signal: AbortSignal.timeout(5000)});
-    const declaredLength = Number(response.headers.get("content-length")) || 0;
-    if (!response.ok || declaredLength > 3 * 1024 * 1024) return "";
-    const source = Buffer.from(await response.arrayBuffer());
-    if (source.length > 3 * 1024 * 1024) return "";
-    const normalized = await sharpModule(source).resize(320, 320, {fit: "cover"}).png().toBuffer();
+    const source = await downloadAvatar(url);
+    if (!source?.length) return "";
+    const image = sharpModule(source, {limitInputPixels: 16_000_000, animated: false});
+    const metadata = await image.metadata();
+    if (!["jpeg", "png", "webp"].includes(metadata.format) || (metadata.pages || 1) > 1) return "";
+    const normalized = await image.resize(320, 320, {fit: "cover"}).png().toBuffer();
     return `data:image/png;base64,${normalized.toString("base64")}`;
   } catch (error) {
     logger.warn("Rich menu avatar download failed", {message: error.message});

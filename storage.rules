@@ -2,11 +2,33 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    function currentUser() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+    function isActiveUser() {
+      return currentUser().get("disabled", false) != true &&
+        currentUser().get("active", true) != false &&
+        request.auth.token.get("auth_time", 0) > currentUser().get("authValidAfter", -1);
+    }
+    // The granting role is issued by the server, and must still be present now.
+    function containsRole(value, role) {
+      return (value is string && value.lower().split("[\\s,]+").hasAny([role.lower()])) ||
+        (value is list && value.join(",").lower().split("[\\s,]+").hasAny([role.lower()])) ||
+        (value is map && value.get(role, false) in [true, "true"]);
+    }
+    function hasCurrentAdminRole() {
+      let role = request.auth.token.get("adminRole", "");
+      let normalized = role.lower();
+      return role.size() > 0 &&
+        (normalized in ["admin", "lmc_all", "lmc_admin", "urakata_all"] ||
+          (normalized.matches("lmc_limit_[0-9]{13}") && int(normalized[10:]) > request.time.toMillis())) &&
+        (containsRole(currentUser().get("role", ""), role) || containsRole(currentUser().get("roll", ""), role));
+    }
     function isRegisteredLineUser() {
-      return request.auth != null && request.auth.token.line == true && request.auth.token.registered == true;
+      return request.auth != null && request.auth.token.line == true && request.auth.token.registered == true && isActiveUser();
     }
     function isAdmin() {
-      return isRegisteredLineUser() && request.auth.token.admin == true;
+      return isRegisteredLineUser() && request.auth.token.admin == true && hasCurrentAdminRole();
     }
     function validImage() {
       return request.resource != null && request.resource.size < 5 * 1024 * 1024 &&

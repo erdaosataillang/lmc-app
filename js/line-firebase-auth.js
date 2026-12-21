@@ -31,7 +31,8 @@ export async function signInFirebaseWithLine(auth, signInWithCustomToken, lineUs
         try {
             // 管理画面など権限が必要な入口では、変更後のクレームを必ず取り直す。
             const tokenResult = await existingUser.getIdTokenResult(requiredClaims.length > 0);
-            const hasRequiredClaims = requiredClaims.every(claim => tokenResult.claims[claim] === true);
+            const hasRequiredClaims = requiredClaims.every(claim => tokenResult.claims[claim] === true) &&
+                (!requiredClaims.includes("admin") || !!tokenResult.claims.adminRole);
             if (tokenResult.claims.line === true && tokenResult.claims.registered === true && hasRequiredClaims) {
                 activateErrorReporter();
                 activateAnalytics(existingUser);
