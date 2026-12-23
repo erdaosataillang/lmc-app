@@ -360,28 +360,29 @@
 
         <!-- スクロールコンテンツ（メインメニュー） -->
         <div class="scroll-content">
-            <div class="menu-list">
-                <button class="menu-btn" onclick="openAdminConcert()">
+            <p id="admin-management-status" role="status" style="padding:0 16px;">管理権限を確認しています…</p>
+            <div class="menu-list" id="admin-management-menu">
+                <button class="menu-btn" disabled onclick="openAdminConcert()">
                     <div class="menu-icon-wrapper icon-admin-concert"><span class="material-icons">event_note</span></div>
                     <div class="menu-content"><span class="menu-title">定期演奏会</span><span class="menu-subtitle">現在のイベント情報の表示・管理</span></div>
                     <span class="material-icons menu-arrow">chevron_right</span>
                 </button>
-                <button class="menu-btn" onclick="openAdminBookingSettings()">
+                <button class="menu-btn" disabled onclick="openAdminBookingSettings()">
                     <div class="menu-icon-wrapper icon-admin-cal"><span class="material-icons">edit_calendar</span></div>
                     <div class="menu-content"><span class="menu-title">予約システムの管理</span><span class="menu-subtitle">予約設定、先着/抽選の切り替えなど</span></div>
                     <span class="material-icons menu-arrow">chevron_right</span>
                 </button>
-                <button class="menu-btn" onclick="openAdminBands()">
+                <button class="menu-btn" disabled onclick="openAdminBands()">
                     <div class="menu-icon-wrapper icon-admin-band"><span class="material-icons">groups</span></div>
                     <div class="menu-content"><span class="menu-title">バンドの管理</span><span class="menu-subtitle">全バンドの編集、合わせ状況の確認</span></div>
                     <span class="material-icons menu-arrow">chevron_right</span>
                 </button>
-                <button class="menu-btn" onclick="openAdminUsers()">
+                <button class="menu-btn" disabled onclick="openAdminUsers()">
                     <div class="menu-icon-wrapper icon-admin-user"><span class="material-icons">manage_accounts</span></div>
                     <div class="menu-content"><span class="menu-title">個人の管理</span><span class="menu-subtitle">ユーザー情報の閲覧、役職の変更</span></div>
                     <span class="material-icons menu-arrow">chevron_right</span>
                 </button>
-                <button class="menu-btn" onclick="openAdminEvents()">
+                <button class="menu-btn" disabled onclick="openAdminEvents()">
                     <div class="menu-icon-wrapper icon-admin-event"><span class="material-icons">event</span></div>
                     <div class="menu-content"><span class="menu-title">イベントの管理</span><span class="menu-subtitle">ライブや合宿などのイベント作成・編集</span></div>
                     <span class="material-icons menu-arrow">chevron_right</span>
@@ -836,7 +837,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, doc, getDoc, query, orderBy, where, setDoc, updateDoc, serverTimestamp, writeBatch, arrayRemove, arrayUnion } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { getAuth, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { signInFirebaseWithLine } from './js/line-firebase-auth.js';
+        import { signInFirebaseWithLine } from './js/line-firebase-auth.js?v=admin-claim-1';
         import {openUnifiedProfileModal, refreshOpenProfilePopover} from './js/profile-popover.js?v=20261214-1';
         import {cachedInviteNoticeHtml, isUnifiedNotificationOpen, openUnifiedNotificationModal, setUnifiedNotificationContent} from './js/notification-popover.js?v=20261214-1';
         import {refreshAvatar, refreshBadge} from './js/visual-refresh.js?v=2';
@@ -850,6 +851,8 @@
         const auth = getAuth(app);
 
         let allUsersCache = [];
+        let adminUsersRequest;
+        let adminSessionReady = false;
         let allBandsCache = [];
         let adminEditingUserId = null;
         let isEditMode = false;
@@ -928,20 +931,6 @@
             return roles.some(r => typeof r === 'string' && r.toLowerCase().includes(keyword.toLowerCase()));
         }
 
-        function checkAdminRole(role) {
-            if (!role) return false;
-            const roles = Array.isArray(role) ? role : [role];
-            const now = Date.now();
-            for (const r of roles) {
-                if (r === 'lmc_all' || r === 'admin') return true;
-                if (r.startsWith('lmc_limit_')) {
-                    const limitTime = parseInt(r.replace('lmc_limit_', ''), 10);
-                    if (!isNaN(limitTime) && limitTime > now) return true;
-                }
-            }
-            return false;
-        }
-
         // -------------------------
         // オリジナルナビゲーション描画
         // -------------------------
@@ -950,7 +939,7 @@
             if(!container) return;
             const path = window.location.pathname;
 
-            const isAdmin = currentUserData ? checkAdminRole(currentUserData.role) : (localStorage.getItem('lmc_is_admin') === 'true');
+            const isAdmin = adminSessionReady || (!currentUserData && localStorage.getItem('lmc_is_admin') === 'true');
 
             const items = [
                 { id: 'index', label: 'マイバンド', icon: 'groups', href: '/lmc/app/index.html' },
@@ -1950,24 +1939,41 @@
         // ==========================
         // 1. 個人の管理ロジック
         // ==========================
+        function loadAdminUsers() {
+            if (!adminUsersRequest) {
+                adminUsersRequest = getDocs(collection(db, "users")).then(snapshot => {
+                    allUsersCache = snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+                    allUsersCache.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+                }).catch(error => {
+                    adminUsersRequest = null;
+                    throw error;
+                });
+            }
+            return adminUsersRequest;
+        }
+
+        function isLmcMember(user) {
+            return (Array.isArray(user.affiliations) && user.affiliations.includes('lmc')) ||
+                hasRoleKeyword(user.role, 'lmc') || hasRoleKeyword(user.roll, 'lmc');
+        }
+
         window.openAdminUsers = async () => {
             openPage('admin-users');
             const container = document.getElementById('adminUserList');
             container.innerHTML = `<div style="padding:40px;">${lmcLoadingMarkup('部員情報を読み込み中...')}</div>`;
             try {
-                if (allUsersCache.length === 0) {
-                    const q = query(collection(db, "users"), orderBy("createdAt", "desc"));
-                    const qs = await getDocs(q);
-                    qs.forEach(docSnap => {
-                        const d = docSnap.data();
-                        if (hasRoleKeyword(d.role, 'lmc')) {
-                            allUsersCache.push({ id: docSnap.id, ...d });
-                        }
-                    });
-                }
+                await loadAdminUsers();
                 filterAndRenderUsers();
-            } catch(e) {
-                container.innerHTML = `<div style="padding:20px; color:#ff3b30; text-align:center;">エラー: ${e.message}</div>`;
+            } catch (error) {
+                console.error('Admin user list failed:', error);
+                container.textContent = error.code === 'permission-denied'
+                    ? '部員一覧の閲覧には管理権限が必要です。'
+                    : '部員情報を取得できませんでした。';
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.textContent = '再読み込み';
+                retry.onclick = window.openAdminUsers;
+                container.append(retry);
             }
         };
 
@@ -1976,6 +1982,7 @@
             const activeOnly = document.getElementById('activeOnlyToggle')?.checked ?? true;
 
             let filtered = allUsersCache.filter(u => {
+                if (!isLmcMember(u)) return false;
                 if (activeOnly) {
                     const grade = parseInt(u.year, 10);
                     if (isNaN(grade) || grade < 1 || grade > 4) return false;
@@ -2214,13 +2221,13 @@
             container.innerHTML = `<div style="padding:40px;">${lmcLoadingMarkup('バンドを読み込み中...')}</div>`;
             bandsLoadPromise = (async () => {
                 try {
-                    const usersPromise = allUsersCache.length === 0 ? getDocs(collection(db, "users")) : Promise.resolve(null);
-                    const [settingsSnap, userQs] = await Promise.all([
+                    const usersPromise = loadAdminUsers();
+                    const [settingsSnap] = await Promise.all([
                         getDoc(doc(db, "system", "settings")),
                         usersPromise
                     ]);
                     currentActiveEventId = settingsSnap.exists() ? settingsSnap.data().activeEventId || null : null;
-                    if (userQs) allUsersCache = userQs.docs.map(snap => ({ ...snap.data(), id: snap.id }));
+
                     currentActiveEventName = "設定されていません";
                     const eventPromise = currentActiveEventId
                         ? getDoc(doc(db, "events", currentActiveEventId))
@@ -2812,7 +2819,9 @@
                 if(!liff.isLoggedIn()){liff.login();return;}
                 currentProfile = await liff.getProfile();
                 currentUser = currentProfile.userId;
-                const user = await signInFirebaseWithLine(auth, signInWithCustomToken, currentUser);
+                const user = await signInFirebaseWithLine(auth, signInWithCustomToken, currentUser, {
+                    requiredClaims: ['admin', 'registered']
+                });
                 canViewTimetableCue = await hasCueAdminAccess(user).catch(() => false);
 
                 const userRef = doc(db, "users", currentUser);
@@ -2835,9 +2844,15 @@
                 }
 
                 checkNotifications();
-                renderNav(); // 権限が取得できた後にもう一度描画
+                adminSessionReady = true;
+                document.querySelectorAll('#admin-management-menu > button').forEach(button => { button.disabled = false; });
+                document.getElementById('admin-management-status').hidden = true;
+                renderNav();
             } catch (e) {
                 console.error("LIFF or Firebase init error:", e);
+                document.getElementById('admin-management-status').textContent = e.code === 'auth/required-claim-missing'
+                    ? 'このアカウントには管理権限がありません。'
+                    : '管理画面の読み込みに失敗しました。画面を開き直してください。';
             }
         }
 
