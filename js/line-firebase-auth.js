@@ -20,6 +20,8 @@ export async function signInFirebaseWithLine(auth, signInWithCustomToken, lineUs
     const requiredClaims = Array.isArray(options.requiredClaims)
         ? options.requiredClaims.filter(claim => typeof claim === "string" && claim)
         : [];
+    const missingRequiredClaim = claims => requiredClaims.find(claim => claims[claim] !== true ||
+        (claim === "admin" && (typeof claims.adminRole !== "string" || !claims.adminRole.trim())));
     const forceReauthentication = options.forceReauthentication === true;
     const activateAnalytics = user => {
         const accountType = requiredClaims.includes("admin") ? "administrator" : "member";
@@ -31,8 +33,7 @@ export async function signInFirebaseWithLine(auth, signInWithCustomToken, lineUs
         try {
             // 管理画面など権限が必要な入口では、変更後のクレームを必ず取り直す。
             const tokenResult = await existingUser.getIdTokenResult(requiredClaims.length > 0);
-            const hasRequiredClaims = requiredClaims.every(claim => tokenResult.claims[claim] === true) &&
-                (!requiredClaims.includes("admin") || !!tokenResult.claims.adminRole);
+            const hasRequiredClaims = !missingRequiredClaim(tokenResult.claims);
             if (tokenResult.claims.line === true && tokenResult.claims.registered === true && hasRequiredClaims) {
                 activateErrorReporter();
                 activateAnalytics(existingUser);
@@ -70,7 +71,7 @@ export async function signInFirebaseWithLine(auth, signInWithCustomToken, lineUs
 
     if (requiredClaims.length > 0) {
         const tokenResult = await credential.user.getIdTokenResult();
-        const missingClaim = requiredClaims.find(claim => tokenResult.claims[claim] !== true);
+        const missingClaim = missingRequiredClaim(tokenResult.claims);
         if (missingClaim) {
             const error = new Error(`Required Firebase claim is missing: ${missingClaim}`);
             error.code = "auth/required-claim-missing";

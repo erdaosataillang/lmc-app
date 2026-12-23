@@ -96,3 +96,25 @@ test("管理ログインを強制した場合は既存セッションを使わ�
     global.fetch = originalFetch;
   }
 });
+
+test("管理者ロールのないセッションは再認証し、再発行後もロールがない場合は拒否する", async () => {
+  const user = {
+    uid: "line-user",
+    isAnonymous: false,
+    getIdTokenResult: async () => ({claims: {line: true, registered: true, admin: true}}),
+  };
+  let calls = 0;
+  const originalFetch = global.fetch;
+  global.fetch = async () => {
+    calls++;
+    return {ok: true, json: async () => ({customToken: "fresh-token"})};
+  };
+  try {
+    const helper = loadHelper({getIDToken: () => "id-token", getAccessToken: () => null});
+    await assert.rejects(helper({currentUser: user}, async () => ({user}),
+        "line-user", {requiredClaims: ["admin", "registered"]}), {code: "auth/required-claim-missing"});
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
