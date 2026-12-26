@@ -9,6 +9,8 @@ const client = (label, redirect, collection, permission) => ({
 });
 
 const clients = new Map(Object.entries({
+  "lumiscore-ios": client("LumiScore", "lumiscore-next://auth/callback", "lumiScoreAuthorizationCodes", "lumiScoreAccess"),
+  "lumiscore-web": client("LumiScore 歌詞ライブラリ", "https://asia-northeast1-urakata-app.cloudfunctions.net/lumiScoreApi/web", "lumiScoreAuthorizationCodes", "lumiScoreAccess"),
   "file-database": client("データベースの本人確認", ["https://file.urakatabu.com/?database_auth=1", "https://urakata-files.web.app/?database_auth=1", "https://urakata-files.firebaseapp.com/?database_auth=1"], "fileDatabaseAuthorizationCodes", "fileAccess"),
   "file-service": client("ファイル", ["https://file.urakatabu.com/", "https://urakata-files.web.app/", "https://urakata-files.firebaseapp.com/"], "fileAuthorizationCodes", "fileAccess"),
   receipt: client("領収書", app + "/recipt/", "receiptAuthorizationCodes", "receiptAccess"),
